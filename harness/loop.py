@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import time
 from dataclasses import dataclass
 from typing import Any
 
@@ -12,7 +11,7 @@ from harness.git_ops import auto_commit_product
 from harness.llm_client import OpenAIStreamClient
 from harness.sandbox import WorkspaceSandbox
 from harness.tools import ToolRegistry
-from harness.tracer import TraceLogger
+from harness.tracer import TraceLogger, real_monotonic
 
 DEFAULT_SYSTEM_PROMPT = (
     "You are an autonomous coding agent running in a local sandbox.\n"
@@ -69,7 +68,7 @@ class CodingAgentLoop:
         self, status: str, reason: str, step: int, prompt_toks: int, comp_toks: int, t0: float,
         answer: str = "", git_info: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        dur_ms = int((time.perf_counter() - t0) * 1000)
+        dur_ms = int((real_monotonic() - t0) * 1000)
         svc = self.tracer.log_finish(
             status=status, reason=reason, steps=step, prompt_tokens=prompt_toks,
             completion_tokens=comp_toks, duration_ms=dur_ms,
@@ -87,11 +86,11 @@ class CodingAgentLoop:
             {"role": "system", "content": self.system_prompt},
             {"role": "user", "content": task_prompt},
         ]
-        t0, prompt_toks, comp_toks, step = time.perf_counter(), 0, 0, 0
+        t0, prompt_toks, comp_toks, step = real_monotonic(), 0, 0, 0
         schemas = self.tools.schemas
 
         while step < self.config.max_steps:
-            if time.perf_counter() - t0 >= self.config.max_wall_time_s:
+            if real_monotonic() - t0 >= self.config.max_wall_time_s:
                 return self._finish("failed", "wall_time_exceeded", step, prompt_toks, comp_toks, t0)
             if prompt_toks + comp_toks >= self.config.max_tokens:
                 return self._finish("failed", "token_budget_exceeded", step, prompt_toks, comp_toks, t0)

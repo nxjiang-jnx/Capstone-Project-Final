@@ -5,9 +5,10 @@ from __future__ import annotations
 import os
 import signal
 import subprocess
-import time
 from dataclasses import dataclass
 from pathlib import Path
+
+from harness.tracer import real_monotonic
 
 
 class SandboxError(PermissionError):
@@ -84,7 +85,7 @@ class WorkspaceSandbox:
         limit = timeout or self.cmd_timeout
         env = os.environ.copy()
         env.update({"NO_PROXY": "127.0.0.1,localhost,::1", "no_proxy": "127.0.0.1,localhost,::1"})
-        t0 = time.perf_counter()
+        t0 = real_monotonic()
         proc = subprocess.Popen(
             command, shell=True, cwd=str(run_cwd), env=env, text=True,
             encoding="utf-8", errors="replace", stdout=subprocess.PIPE,
@@ -103,4 +104,4 @@ class WorkspaceSandbox:
             stdout, _ = proc.communicate()
             rc = -1
             stdout = f"{stdout}\n[TIMEOUT after {limit}s]"
-        return CmdResult(rc, self._clip(stdout.strip()), int((time.perf_counter() - t0) * 1000), timed_out)
+        return CmdResult(rc, self._clip(stdout.strip()), int((real_monotonic() - t0) * 1000), timed_out)

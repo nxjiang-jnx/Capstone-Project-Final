@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 import json
-import time
 from typing import Any
 from pathlib import Path
 
 from harness.browser_tool import inspect_web_page
 from harness.context import truncate_text
 from harness.sandbox import WorkspaceSandbox
+from harness.tracer import real_monotonic
 
 
 class TodoManager:
@@ -85,10 +85,11 @@ TOOL_SCHEMAS: list[dict[str, Any]] = [
 class ToolRegistry:
     """Executes fixed-schema coding tools inside WorkspaceSandbox."""
 
-    def __init__(self, sandbox: WorkspaceSandbox, shots_dir: Path | None = None) -> None:
+    def __init__(self, sandbox: WorkspaceSandbox, shots_dir: Path | None = None, max_tool_chars: int = 8000) -> None:
         self.sandbox = sandbox
         self.todo = TodoManager()
         self.shots_dir = shots_dir or (sandbox.root_dir / "traces/shots")
+        self.max_tool_chars = max_tool_chars
         self.schemas = TOOL_SCHEMAS
         self._handlers = {
             "todo_write": self._todo_write,
@@ -152,7 +153,7 @@ class ToolRegistry:
         return json.dumps(res, ensure_ascii=False, indent=2), (0 if res.get("ok") else 1)
 
     def execute(self, name: str, raw_args: str | dict[str, Any]) -> tuple[str, int, list[str], int]:
-        t0 = time.perf_counter()
+        t0 = real_monotonic()
         before = self.sandbox.snapshot_files()
         try:
             args = json.loads(raw_args) if isinstance(raw_args, str) else dict(raw_args or {})
@@ -163,5 +164,5 @@ class ToolRegistry:
         except Exception as exc:
             out, rc = f"Tool error ({type(exc).__name__}): {exc}", 1
         changed = self.sandbox.diff_snapshots(before, self.sandbox.snapshot_files())
-        dur_ms = int((time.perf_counter() - t0) * 1000)
-        return truncate_text(str(out)), int(rc), changed, dur_ms
+        dur_ms = int((real_monotonic() - t0) * 1000)
+        return truncate_text(str(out), max_chars=self.max_tool_chars), int(rc), changed, dur_ms

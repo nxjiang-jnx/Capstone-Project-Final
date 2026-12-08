@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 import urllib.parse
 import urllib.request
 from datetime import datetime
@@ -14,7 +15,18 @@ _LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
 _METRIC_LINE_RE = re.compile(r"^(vllm:[a-zA-Z0-9_]+)(?:\{[^}]*\})?\s+([-+]?[0-9eE.+]+)")
 
 
+def real_monotonic() -> float:
+    """Monotonic clock immune to freezegun patching time.perf_counter."""
+    if hasattr(time, "clock_gettime") and hasattr(time, "CLOCK_MONOTONIC"):
+        return time.clock_gettime(time.CLOCK_MONOTONIC)
+    return time.perf_counter()
+
+
 def now_iso() -> str:
+    """Wall-clock ISO timestamp immune to freezegun patching datetime.now."""
+    if hasattr(time, "clock_gettime") and hasattr(time, "CLOCK_REALTIME"):
+        ts = time.clock_gettime(time.CLOCK_REALTIME)
+        return datetime.fromtimestamp(ts).astimezone().isoformat(timespec="seconds")
     return datetime.now().astimezone().isoformat(timespec="seconds")
 
 
@@ -44,10 +56,39 @@ def scrape_vllm_metrics(base_url: str, timeout: float = 2.0) -> dict[str, float]
             m = _METRIC_LINE_RE.match(line)
             if m:
                 name, val = m.group(1), float(m.group(2))
+                if name.endswith(("_bucket", "_created")):
+                    continue
                 totals[name] = totals.get(name, 0.0) + val
     except Exception:
         return {}
     return totals
+
+
+def summarize_vllm_metrics(before: dict[str, float], after: dict[str, float]) -> dict[str, Any]:
+    """Compute clean vLLM metric deltas, prefix-cache hit rate, and mean latencies."""
+    delta = {k: round(after[k] - before.get(k, 0.0), 4) for k in after}
+    hits = delta.get("vllm:prefix_cache_hits_total", delta.get("vllm:prefix_cache_hits", 0.0))
+    queries = delta.get("vllm:prefix_cache_queries_total", delta.get("vllm:prefix_cache_queries", 0.0))
+    reqs = delta.get("vllm:request_success_total", 0.0)
+    ttft_sum = delta.get("vllm:time_to_first_token_seconds_sum", 0.0)
+    ttft_cnt = delta.get("vllm:time_to_first_token_seconds_count", 0.0)
+    tpot_sum = delta.get("vllm:request_time_per_output_token_seconds_sum", 0.0)
+    tpot_cnt = delta.get("vllm:request_time_per_output_token_seconds_count", 0.0)
+    e2e_sum = delta.get("vllm:e2e_request_latency_seconds_sum", 0.0)
+    e2e_cnt = delta.get("vllm:e2e_request_latency_seconds_count", 0.0)
+    gen_toks = delta.get("vllm:generation_tokens_total", 0.0)
+    return {
+        "prefix_cache_hit_rate": round(hits / queries, 4) if queries > 0 else None,
+        "prefix_cache_hits": round(hits, 1),
+        "prefix_cache_queries": round(queries, 1),
+        "prefill_kv_computed_tokens": round(delta.get("vllm:request_prefill_kv_computed_tokens_sum", 0.0), 1),
+        "requests": int(reqs),
+        "mean_ttft_ms": round(ttft_sum / ttft_cnt * 1000, 2) if ttft_cnt > 0 else None,
+        "mean_tpot_ms": round(tpot_sum / tpot_cnt * 1000, 2) if tpot_cnt > 0 else None,
+        "mean_e2e_ms": round(e2e_sum / e2e_cnt * 1000, 2) if e2e_cnt > 0 else None,
+        "output_throughput_tok_per_s": round(gen_toks / e2e_sum, 2) if e2e_sum > 0 else None,
+        "delta": delta,
+    }
 
 
 class TraceLogger:
@@ -96,11 +137,9 @@ class TraceLogger:
         prompt_tokens: int, completion_tokens: int, duration_ms: int,
     ) -> dict[str, Any]:
         after = scrape_vllm_metrics(self.base_url)
-        delta = {k: round(after[k] - self.metrics_before.get(k, 0.0), 4) for k in after}
-        hits = delta.get("vllm:prefix_cache_hits_total", delta.get("vllm:prefix_cache_hits", 0.0))
-        queries = delta.get("vllm:prefix_cache_queries_total", delta.get("vllm:prefix_cache_queries", 0.0))
-        hit_rate = round(hits / queries, 4) if queries > 0 else None
-        service_data = {"before": self.metrics_before, "after": after, "delta": delta, "prefix_cache_hit_rate": hit_rate}
+        summary = summarize_vllm_metrics(self.metrics_before, after)
+        hit_rate = summary["prefix_cache_hit_rate"]
+        service_data = {"before": self.metrics_before, "after": after, **summary}
         (self.run_dir / "service_metrics.json").write_text(json.dumps(service_data, ensure_ascii=False, indent=2), encoding="utf-8")
         self._append({
             "type": "finish", "run_id": self.run_id, "module": self.module, "status": status,

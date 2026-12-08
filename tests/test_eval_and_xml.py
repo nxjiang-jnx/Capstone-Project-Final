@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-import json, sys, tempfile, threading, unittest
+import json, sys, tempfile, threading, time, unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -14,7 +15,7 @@ from eval.appworld_adapter import AppWorldRunner
 from eval.memory_rag import KeywordChunkMemory
 from eval.odyssey_adapter import OdysseyBenchRunner, sanitize_odyssey_task
 from harness.llm_client import OpenAIStreamClient
-from harness.tracer import TraceLogger
+from harness.tracer import TraceLogger, now_iso, real_monotonic, summarize_vllm_metrics
 
 
 class _EvalMockHandler(BaseHTTPRequestHandler):
@@ -88,5 +89,44 @@ class EvalAndXmlTest(unittest.TestCase):
                 res_a = AppWorldRunner(client, TraceLogger(tmp, "app-1", "app", base)).run(_FakeWorld())
                 self.assertEqual(res_a["status"], "completed")
                 self.assertTrue((Path(tmp) / "app-1/trace.jsonl").exists())
+
+                class _ErrWorld:
+                    class task:
+                        instruction = "Fail once then finish"
+                        supervisor = {"name": "Bob"}
+                    calls = 0
+                    def execute(self, code):
+                        self.calls += 1
+                        if self.calls == 1:
+                            return "Execution failed. Traceback: " + ("x" * 200)
+                        return "ok"
+                    def task_completed(self): return self.calls >= 2
+                _EvalMockHandler.mode, _EvalMockHandler.step = "appworld", 0
+                res_e = AppWorldRunner(client, TraceLogger(tmp, "app-err", "app", base), max_tool_chars=80).run(_ErrWorld())
+                self.assertEqual(res_e["status"], "completed")
+                tool_ev = [json.loads(l) for l in (Path(tmp) / "app-err/trace.jsonl").read_text().splitlines() if '"tool"' in l][0]
+                self.assertEqual(tool_ev["exit_code"], 1)
+                self.assertIn("truncated", tool_ev["result"])
         finally:
             srv.shutdown(); srv.server_close()
+
+    def test_real_clock_and_vllm_metrics_summary(self):
+        with patch.object(time, "perf_counter", return_value=0.0):
+            t0 = real_monotonic()
+            time.sleep(0.02)
+            self.assertGreater(real_monotonic() - t0, 0.01)
+            self.assertTrue(now_iso().startswith("2026-"))
+        summary = summarize_vllm_metrics(
+            {"vllm:prefix_cache_hits_total": 100.0, "vllm:prefix_cache_queries_total": 200.0},
+            {
+                "vllm:prefix_cache_hits_total": 300.0, "vllm:prefix_cache_queries_total": 450.0,
+                "vllm:request_success_total": 10.0, "vllm:time_to_first_token_seconds_sum": 5.0,
+                "vllm:time_to_first_token_seconds_count": 10.0, "vllm:request_time_per_output_token_seconds_sum": 1.0,
+                "vllm:request_time_per_output_token_seconds_count": 10.0, "vllm:e2e_request_latency_seconds_sum": 20.0,
+                "vllm:e2e_request_latency_seconds_count": 10.0, "vllm:generation_tokens_total": 200.0,
+            },
+        )
+        self.assertAlmostEqual(summary["prefix_cache_hit_rate"], 0.8)
+        self.assertEqual(summary["mean_ttft_ms"], 500.0)
+        self.assertEqual(summary["mean_tpot_ms"], 100.0)
+        self.assertEqual(summary["output_throughput_tok_per_s"], 10.0)

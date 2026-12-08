@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-import contextlib, io, json, time
+import contextlib, io, json
 from typing import Any
 
 from eval.memory_rag import MEMORY_TOOL_SCHEMA, KeywordChunkMemory
 from harness.context import compact_messages, truncate_text
 from harness.llm_client import OpenAIStreamClient
 from harness.tools import TodoManager, _schema
-from harness.tracer import TraceLogger
+from harness.tracer import TraceLogger, real_monotonic
 
 _ALLOWED_TASK_KEYS = ("query_sentence", "username", "date", "weekday", "time")
 ODYSSEY_SYSTEM = (
@@ -48,7 +48,7 @@ class OdysseyBenchRunner:
             {"role": "system", "content": ODYSSEY_SYSTEM},
             {"role": "user", "content": json.dumps(safe_task, ensure_ascii=False, indent=2)},
         ]
-        t0, p_toks, c_toks, step = time.perf_counter(), 0, 0, 0
+        t0, p_toks, c_toks, step = real_monotonic(), 0, 0, 0
         while step < self.max_steps:
             step += 1
             messages = compact_messages(messages, max_tokens=24000)
@@ -63,24 +63,24 @@ class OdysseyBenchRunner:
             messages.append(resp.message)
             if not resp.tool_calls:
                 self.tracer.log_finish(status="completed", reason="model_finished", steps=step, prompt_tokens=p_toks,
-                                       completion_tokens=c_toks, duration_ms=int((time.perf_counter() - t0) * 1000))
+                                       completion_tokens=c_toks, duration_ms=int((real_monotonic() - t0) * 1000))
                 return {"status": "completed", "steps": step, "answer": resp.content}
             for tc in resp.tool_calls:
                 fn = tc.get("function") or {}
                 name, raw_args = fn.get("name", ""), fn.get("arguments", "{}")
-                t_call = time.perf_counter()
+                t_call = real_monotonic()
                 out, rc, done = self._exec_tool(name, raw_args, todo, memory, env)
                 self.tracer.log_tool(
                     step=step, tool=name, args=json.loads(raw_args) if isinstance(raw_args, str) else raw_args,
-                    result=out, exit_code=rc, duration_ms=int((time.perf_counter() - t_call) * 1000), files_changed=[],
+                    result=out, exit_code=rc, duration_ms=int((real_monotonic() - t_call) * 1000), files_changed=[],
                 )
                 messages.append({"role": "tool", "tool_call_id": tc.get("id", ""), "content": out})
                 if done:
                     self.tracer.log_finish(status="completed", reason="env_done", steps=step, prompt_tokens=p_toks,
-                                           completion_tokens=c_toks, duration_ms=int((time.perf_counter() - t0) * 1000))
+                                           completion_tokens=c_toks, duration_ms=int((real_monotonic() - t0) * 1000))
                     return {"status": "completed", "steps": step, "answer": out}
         self.tracer.log_finish(status="failed", reason="max_steps_exceeded", steps=step, prompt_tokens=p_toks,
-                               completion_tokens=c_toks, duration_ms=int((time.perf_counter() - t0) * 1000))
+                               completion_tokens=c_toks, duration_ms=int((real_monotonic() - t0) * 1000))
         return {"status": "failed", "steps": step, "reason": "max_steps_exceeded"}
 
     @staticmethod

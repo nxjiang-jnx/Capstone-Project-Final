@@ -3,25 +3,27 @@
 from __future__ import annotations
 
 import json
-import time
 from typing import Any
 
 from harness.context import compact_messages, truncate_text
 from harness.llm_client import OpenAIStreamClient
 from harness.tools import TOOL_SCHEMAS, TodoManager, _schema
-from harness.tracer import TraceLogger
+from harness.tracer import TraceLogger, real_monotonic
 
 APPWORLD_SYSTEM = (
     "You are an autonomous coding agent operating in the AppWorld Python REPL environment.\n"
     "Rules:\n"
     "1. Call todo_write first to plan your steps.\n"
-    "2. Use execute_python to run Python code; the REPL state persists across calls, and you MUST use print(...) to inspect outputs.\n"
-    "3. Discover available apps and exact API parameters via:\n"
+    "2. `apis` is pre-injected into the REPL; NEVER run `import apis`. Use print(...) to inspect outputs concisely.\n"
+    "3. Before calling any app API, inspect its exact signature/parameters via apis.api_docs:\n"
     "   - print(apis.api_docs.show_app_descriptions())\n"
     "   - print(apis.api_docs.show_api_descriptions(app_name='...'))\n"
     "   - print(apis.api_docs.show_api_doc(app_name='...', api_name='...'))\n"
-    "4. Retrieve user credentials/profile/details via apis.supervisor APIs when needed, and handle paginated responses carefully.\n"
-    "5. When all required actions are done, call apis.supervisor.complete_task(answer=...) (pass answer if a question asks for a value)."
+    "4. Fetch credentials/profile via apis.supervisor APIs when needed and paginate carefully.\n"
+    "5. Keep print() outputs compact (select only needed fields; avoid dumping huge raw objects).\n"
+    "6. Final submission via apis.supervisor.complete_task():\n"
+    "   - Action-only tasks (modifying files/playlists/messages/records without a question): call apis.supervisor.complete_task() with NO answer argument.\n"
+    "   - Question tasks asking for a value/count/amount/name: pass ONLY the bare value to answer=... (e.g. answer=1029.0, NO '$' currency sign, units, or prose)."
 )
 APPWORLD_SCHEMAS = [
     TOOL_SCHEMAS[0],
@@ -34,8 +36,31 @@ APPWORLD_SCHEMAS = [
 class AppWorldRunner:
     """Runs one AppWorld task through OpenAIStreamClient + TraceLogger."""
 
-    def __init__(self, client: OpenAIStreamClient, tracer: TraceLogger, max_steps: int = 35) -> None:
+    def __init__(
+        self,
+        client: OpenAIStreamClient,
+        tracer: TraceLogger,
+        max_steps: int = 35,
+        max_tool_chars: int = 4500,
+        context_max_tokens: int = 20000,
+    ) -> None:
         self.client, self.tracer, self.max_steps = client, tracer, max_steps
+        self.max_tool_chars, self.context_max_tokens = max_tool_chars, context_max_tokens
+
+    def _finish_run(
+        self, status: str, reason: str, step: int, p_toks: int, c_toks: int, t0: float,
+        answer: str, ttfts: list[float], tpots: list[float], llm_wall_s: float,
+    ) -> dict[str, Any]:
+        dur_ms = int((real_monotonic() - t0) * 1000)
+        self.tracer.log_finish(
+            status=status, reason=reason, steps=step, prompt_tokens=p_toks,
+            completion_tokens=c_toks, duration_ms=dur_ms,
+        )
+        return {
+            "status": status, "reason": reason, "steps": step, "answer": answer,
+            "prompt_tokens": p_toks, "completion_tokens": c_toks, "duration_ms": dur_ms,
+            "ttft_ms_list": ttfts, "tpot_ms_list": tpots, "llm_wall_s": round(llm_wall_s, 4),
+        }
 
     def run(self, world: Any) -> dict[str, Any]:
         sup = getattr(world.task, "supervisor", {})
@@ -51,13 +76,13 @@ class AppWorldRunner:
             {"role": "system", "content": APPWORLD_SYSTEM},
             {"role": "user", "content": task_prompt},
         ]
-        t0, p_toks, c_toks, step, remind_cnt = time.perf_counter(), 0, 0, 0, 0
+        t0, p_toks, c_toks, step, remind_cnt = real_monotonic(), 0, 0, 0, 0
         ttfts: list[float] = []
         tpots: list[float] = []
         llm_wall_s = 0.0
         while step < self.max_steps:
             step += 1
-            messages = compact_messages(messages, max_tokens=24000)
+            messages = compact_messages(messages, max_tokens=self.context_max_tokens)
             resp = self.client.chat(messages, tools=APPWORLD_SCHEMAS)
             p_toks += int(resp.usage.get("prompt_tokens") or 0)
             c_toks += int(resp.usage.get("completion_tokens") or 0)
@@ -81,44 +106,28 @@ class AppWorldRunner:
                         "content": "You have not called apis.supervisor.complete_task(...) yet. Continue using execute_python and call complete_task when finished.",
                     })
                     continue
-                self.tracer.log_finish(status="completed", reason="model_finished", steps=step, prompt_tokens=p_toks,
-                                       completion_tokens=c_toks, duration_ms=int((time.perf_counter() - t0) * 1000))
-                return {
-                    "status": "completed", "steps": step, "answer": resp.content,
-                    "prompt_tokens": p_toks, "completion_tokens": c_toks, "duration_ms": int((time.perf_counter() - t0) * 1000),
-                    "ttft_ms_list": ttfts, "tpot_ms_list": tpots, "llm_wall_s": round(llm_wall_s, 4),
-                }
+                return self._finish_run("completed", "model_finished", step, p_toks, c_toks, t0, resp.content, ttfts, tpots, llm_wall_s)
             for tc in resp.tool_calls:
                 fn = tc.get("function") or {}
                 name, raw_args = fn.get("name", ""), fn.get("arguments", "{}")
-                t_call = time.perf_counter()
+                t_call = real_monotonic()
                 try:
                     args = json.loads(raw_args) if isinstance(raw_args, str) else dict(raw_args or {})
                     if name == "todo_write":
                         out, rc = todo.update(args.get("items", [])), 0
                     elif name == "execute_python":
-                        out, rc = truncate_text(str(world.execute(args.get("code", "")))), 0
+                        raw_out = str(world.execute(args.get("code", "")))
+                        out = truncate_text(raw_out, max_chars=self.max_tool_chars)
+                        rc = 1 if out.lstrip().startswith("Execution failed.") else 0
                     else:
                         out, rc = f"Unknown tool: {name}", 1
                 except Exception as exc:
                     args, out, rc = {"raw": raw_args}, f"Error ({type(exc).__name__}): {exc}", 1
                 self.tracer.log_tool(
                     step=step, tool=name, args=args, result=out, exit_code=rc,
-                    duration_ms=int((time.perf_counter() - t_call) * 1000), files_changed=[],
+                    duration_ms=int((real_monotonic() - t_call) * 1000), files_changed=[],
                 )
                 messages.append({"role": "tool", "tool_call_id": tc.get("id", ""), "content": out})
                 if callable(getattr(world, "task_completed", None)) and world.task_completed():
-                    self.tracer.log_finish(status="completed", reason="task_completed", steps=step, prompt_tokens=p_toks,
-                                           completion_tokens=c_toks, duration_ms=int((time.perf_counter() - t0) * 1000))
-                    return {
-                        "status": "completed", "steps": step, "answer": out,
-                        "prompt_tokens": p_toks, "completion_tokens": c_toks, "duration_ms": int((time.perf_counter() - t0) * 1000),
-                        "ttft_ms_list": ttfts, "tpot_ms_list": tpots, "llm_wall_s": round(llm_wall_s, 4),
-                    }
-        self.tracer.log_finish(status="failed", reason="max_steps_exceeded", steps=step, prompt_tokens=p_toks,
-                               completion_tokens=c_toks, duration_ms=int((time.perf_counter() - t0) * 1000))
-        return {
-            "status": "failed", "steps": step, "reason": "max_steps_exceeded",
-            "prompt_tokens": p_toks, "completion_tokens": c_toks, "duration_ms": int((time.perf_counter() - t0) * 1000),
-            "ttft_ms_list": ttfts, "tpot_ms_list": tpots, "llm_wall_s": round(llm_wall_s, 4),
-        }
+                    return self._finish_run("completed", "task_completed", step, p_toks, c_toks, t0, out, ttfts, tpots, llm_wall_s)
+        return self._finish_run("failed", "max_steps_exceeded", step, p_toks, c_toks, t0, "", ttfts, tpots, llm_wall_s)

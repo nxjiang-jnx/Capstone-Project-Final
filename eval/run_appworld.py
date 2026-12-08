@@ -15,7 +15,7 @@ if str(ROOT) not in sys.path:
 
 from eval.appworld_adapter import AppWorldRunner
 from harness.llm_client import OpenAIStreamClient
-from harness.tracer import TraceLogger, scrape_vllm_metrics
+from harness.tracer import TraceLogger, scrape_vllm_metrics, summarize_vllm_metrics
 
 FIXED_APPWORLD_TASKS = ["21abae1_1", "afc4005_1", "29a7b7e_1", "d194965_1", "3aa1a22_1"]
 
@@ -28,17 +28,6 @@ def _percentile(values: list[float], q: float) -> float | None:
     return round(ordered[idx], 2)
 
 
-def _compute_cache_hit_rate(before: dict[str, float], after: dict[str, float]) -> tuple[float | None, float, float]:
-    hits = after.get("vllm:prefix_cache_hits_total", after.get("vllm:prefix_cache_hits", 0.0)) - before.get(
-        "vllm:prefix_cache_hits_total", before.get("vllm:prefix_cache_hits", 0.0)
-    )
-    queries = after.get("vllm:prefix_cache_queries_total", after.get("vllm:prefix_cache_queries", 0.0)) - before.get(
-        "vllm:prefix_cache_queries_total", before.get("vllm:prefix_cache_queries", 0.0)
-    )
-    rate = round(hits / queries, 4) if queries > 0 else None
-    return rate, round(hits, 1), round(queries, 1)
-
-
 def main() -> int:
     ap = argparse.ArgumentParser(description="Run and evaluate the 5 fixed AppWorld tasks.")
     ap.add_argument("--appworld-root", default=str(ROOT / "appworld_data"))
@@ -46,6 +35,7 @@ def main() -> int:
     ap.add_argument("--base-url", default="http://127.0.0.1:8102/v1")
     ap.add_argument("--model", default="qwen3.8-27b")
     ap.add_argument("--max-steps", type=int, default=35)
+    ap.add_argument("--max-tool-chars", type=int, default=4500)
     ap.add_argument("--task-ids", default=",".join(FIXED_APPWORLD_TASKS))
     ap.add_argument("--enable-thinking", action="store_true")
     args = ap.parse_args()
@@ -69,7 +59,7 @@ def main() -> int:
         with AppWorld(
             task_id=tid, experiment_name=args.experiment_name, max_interactions=max(100, args.max_steps * 2),
         ) as world:
-            run_res = AppWorldRunner(client, tracer, max_steps=args.max_steps).run(world)
+            run_res = AppWorldRunner(client, tracer, max_steps=args.max_steps, max_tool_chars=args.max_tool_chars).run(world)
             ev = world.evaluate(suppress_errors=True)
             passed = bool(getattr(ev, "success", False))
             pass_cnt = int(getattr(ev, "pass_count", 0))
@@ -89,7 +79,7 @@ def main() -> int:
               f"tok={row['prompt_tokens']}+{row['completion_tokens']} | {row['duration_ms']/1000:.1f}s", flush=True)
 
     metrics_after = scrape_vllm_metrics(args.base_url)
-    hit_rate, hits, queries = _compute_cache_hit_rate(metrics_before, metrics_after)
+    svc_summary = summarize_vllm_metrics(metrics_before, metrics_after)
     official_eval = evaluate_tasks(task_ids=task_ids, experiment_name=args.experiment_name, include_details=True, save_reports=True)
     total_comp = sum(r["completion_tokens"] for r in results)
     total_prompt = sum(r["prompt_tokens"] for r in results)
@@ -108,9 +98,16 @@ def main() -> int:
         "service_metrics": {
             "ttft_ms_p50": _percentile(all_ttfts, 50), "ttft_ms_p95": _percentile(all_ttfts, 95),
             "tpot_ms_p50": _percentile(all_tpots, 50), "tpot_ms_p95": _percentile(all_tpots, 95),
-            "output_throughput_tok_per_s": round(total_comp / total_llm_s, 2) if total_llm_s > 0 else None,
-            "prefix_cache_hit_rate": hit_rate, "prefix_cache_hits": hits, "prefix_cache_queries": queries,
-            "vllm_metrics_delta": {k: round(metrics_after[k] - metrics_before.get(k, 0.0), 4) for k in metrics_after},
+            "client_output_throughput_tok_per_s": round(total_comp / total_llm_s, 2) if total_llm_s > 0 else None,
+            "server_mean_ttft_ms": svc_summary["mean_ttft_ms"],
+            "server_mean_tpot_ms": svc_summary["mean_tpot_ms"],
+            "server_mean_e2e_ms": svc_summary["mean_e2e_ms"],
+            "server_output_throughput_tok_per_s": svc_summary["output_throughput_tok_per_s"],
+            "prefix_cache_hit_rate": svc_summary["prefix_cache_hit_rate"],
+            "prefix_cache_hits": svc_summary["prefix_cache_hits"],
+            "prefix_cache_queries": svc_summary["prefix_cache_queries"],
+            "prefill_kv_computed_tokens": svc_summary["prefill_kv_computed_tokens"],
+            "vllm_metrics_delta": svc_summary["delta"],
         },
         "official_evaluate_tasks": official_eval,
         "per_task": results,

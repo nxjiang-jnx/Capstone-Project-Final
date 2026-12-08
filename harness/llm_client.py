@@ -5,12 +5,11 @@ from __future__ import annotations
 import json
 import os
 import re
-import time
 import urllib.request
 from dataclasses import dataclass, field
 from typing import Any
 
-from harness.tracer import build_opener, now_iso
+from harness.tracer import build_opener, now_iso, real_monotonic
 
 
 @dataclass
@@ -111,7 +110,7 @@ class OpenAIStreamClient:
             headers={"Content-Type": "application/json", "Authorization": f"Bearer {self.api_key}"},
             method="POST",
         )
-        start_iso, t0 = now_iso(), time.perf_counter()
+        start_iso, t0 = now_iso(), real_monotonic()
         request_id, content_parts, reason_parts, tc_acc, usage = "", [], [], {}, {}
         token_times: list[float] = []
 
@@ -135,7 +134,7 @@ class OpenAIStreamClient:
                 r = delta.get("reasoning_content") or delta.get("reasoning") or ""
                 tcs = delta.get("tool_calls") or []
                 if c or r or tcs:
-                    token_times.append(time.perf_counter())
+                    token_times.append(real_monotonic())
                 if c:
                     content_parts.append(c)
                 if r:
@@ -143,7 +142,7 @@ class OpenAIStreamClient:
                 if tcs:
                     _merge_tool_call_deltas(tc_acc, tcs)
 
-        end_iso, end_t = now_iso(), time.perf_counter()
+        end_iso, end_t = now_iso(), real_monotonic()
         e2e_s = end_t - t0
         ttft_s = (token_times[0] - t0) if token_times else None
         comp_toks = int(usage.get("completion_tokens") or len(token_times))
