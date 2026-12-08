@@ -1,0 +1,65 @@
+"""Command-line entrypoint for the minimal coding agent harness."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+
+from harness.llm_client import OpenAIStreamClient
+from harness.loop import CodingAgentLoop, RunConfig
+from harness.sandbox import WorkspaceSandbox
+from harness.tracer import TraceLogger
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(description="Group2 minimal coding agent harness")
+    p.add_argument("--workspace", default=".", help="Workspace root containing tasks/ and product/")
+    p.add_argument("--module", default="default", help="Module name for Trace and Git commit")
+    p.add_argument("--task", default="", help="Inline task description")
+    p.add_argument("--task-file", help="Path to module task specification file")
+    p.add_argument("--verify-cmd", help="Shell command run after completion to verify acceptance")
+    p.add_argument("--run-id", help="Custom run ID (default: timestamp + short uuid)")
+    p.add_argument("--base-url", help="OpenAI-compatible vLLM base URL (default: http://127.0.0.1:8102/v1)")
+    p.add_argument("--model", help="Served model name (default: qwen3.8-27b)")
+    p.add_argument("--max-steps", type=int, default=25)
+    p.add_argument("--max-tokens", type=int, default=200000)
+    p.add_argument("--max-time", type=int, default=600, help="Wall-clock timeout in seconds")
+    p.add_argument("--enable-thinking", action="store_true", help="Enable Qwen3 thinking mode")
+    p.add_argument("--no-commit", action="store_true", help="Disable auto git commit on pass")
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    ws = Path(args.workspace).resolve()
+    parts: list[str] = []
+    if args.task_file:
+        tf = Path(args.task_file)
+        if not tf.is_absolute():
+            tf = (ws / tf).resolve()
+        parts.append(f"Module spec ({tf.name}):\n{tf.read_text(encoding='utf-8')}")
+    if args.task:
+        parts.append(args.task)
+    if not parts:
+        raise SystemExit("Error: provide --task or --task-file")
+    if args.verify_cmd:
+        parts.append(f"Acceptance command (will be checked automatically): {args.verify_cmd}")
+
+    run_id = args.run_id or f"{args.module}-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}-{uuid.uuid4().hex[:6]}"
+    client = OpenAIStreamClient(
+        base_url=args.base_url,
+        model=args.model,
+        enable_thinking=True if args.enable_thinking else False,
+    )
+    sandbox = WorkspaceSandbox(ws)
+    tracer = TraceLogger(ws / "traces", run_id=run_id, module=args.module, base_url=client.base_url)
+    cfg = RunConfig(
+        module=args.module, max_steps=args.max_steps, max_tokens=args.max_tokens,
+        max_wall_time_s=args.max_time, verify_cmd=args.verify_cmd, auto_commit=not args.no_commit,
+    )
+    summary = CodingAgentLoop(client=client, sandbox=sandbox, tracer=tracer, config=cfg).run("\n\n".join(parts))
+    print(json.dumps(summary, ensure_ascii=False, indent=2))
+    return 0 if summary["status"] == "completed" else 1

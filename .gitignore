@@ -1,0 +1,21 @@
+# 参考开源仓库与测试产物
+reference_harnesses/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# 严禁提交模型权重、解密数据集或密钥
+*.safetensors
+*.gguf
+*.bin
+*.pt
+appworld_data/
+.env
+*.key
+*.pem
+
+# 本地参考题目文档与汇报课件（不纳入代码仓库）
+顶点课程期末大作业.pdf
+*.pptx

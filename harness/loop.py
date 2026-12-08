@@ -1,0 +1,156 @@
+"""Main planning-coding-verification-repair loop for the coding harness."""
+
+from __future__ import annotations
+
+import json
+import time
+from dataclasses import dataclass
+from typing import Any
+
+from harness.context import compact_messages, truncate_text
+from harness.git_ops import auto_commit_product
+from harness.llm_client import OpenAIStreamClient
+from harness.sandbox import WorkspaceSandbox
+from harness.tools import ToolRegistry
+from harness.tracer import TraceLogger
+
+DEFAULT_SYSTEM_PROMPT = (
+    "You are an autonomous coding agent running in a local sandbox.\n"
+    "Workflow:\n"
+    "1. Call todo_write first to break down the task into concise steps.\n"
+    "2. Read specs or existing files with list_dir and read_file before editing.\n"
+    "3. Write or edit files ONLY inside product/. Prefer edit_file (SEARCH/REPLACE) for incremental updates.\n"
+    "4. Verify your code using run_shell or inspect_page, and fix any reported errors before finishing.\n"
+    "5. Provide a concise summary once all checks pass."
+)
+
+
+@dataclass
+class RunConfig:
+    module: str = "default"
+    max_steps: int = 25
+    max_tokens: int = 200000
+    max_wall_time_s: int = 600
+    context_max_tokens: int = 24000
+    verify_cmd: str | None = None
+    auto_commit: bool = True
+
+
+class CodingAgentLoop:
+    """Executes the plan-code-verify-fix loop with hard limits and two-layer tracing."""
+
+    def __init__(
+        self,
+        *,
+        client: OpenAIStreamClient,
+        sandbox: WorkspaceSandbox,
+        tracer: TraceLogger,
+        config: RunConfig,
+        tools: ToolRegistry | None = None,
+        system_prompt: str = DEFAULT_SYSTEM_PROMPT,
+    ) -> None:
+        self.client = client
+        self.sandbox = sandbox
+        self.tracer = tracer
+        self.config = config
+        self.tools = tools or ToolRegistry(sandbox, shots_dir=tracer.run_dir / "shots")
+        self.system_prompt = system_prompt
+
+    def _summarize(self, middle_msgs: list[dict[str, Any]]) -> str:
+        snippet = truncate_text(json.dumps(middle_msgs, ensure_ascii=False, default=str), max_chars=6000)
+        prompt = f"Summarize key files edited, tool outcomes, and remaining issues concisely:\n{snippet}"
+        try:
+            resp = self.client.chat([{"role": "user", "content": prompt}], tools=None, max_tokens=512)
+            return resp.content or "Earlier turns compressed."
+        except Exception:
+            return "Earlier turns compressed."
+
+    def _finish(
+        self, status: str, reason: str, step: int, prompt_toks: int, comp_toks: int, t0: float,
+        answer: str = "", git_info: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        dur_ms = int((time.perf_counter() - t0) * 1000)
+        svc = self.tracer.log_finish(
+            status=status, reason=reason, steps=step, prompt_tokens=prompt_toks,
+            completion_tokens=comp_toks, duration_ms=dur_ms,
+        )
+        return {
+            "run_id": self.tracer.run_id, "module": self.config.module, "status": status,
+            "reason": reason, "steps": step, "prompt_tokens": prompt_toks,
+            "completion_tokens": comp_toks, "duration_ms": dur_ms,
+            "prefix_cache_hit_rate": svc.get("prefix_cache_hit_rate"),
+            "git": git_info, "answer": answer, "trace_path": str(self.tracer.trace_path),
+        }
+
+    def run(self, task_prompt: str) -> dict[str, Any]:
+        messages: list[dict[str, Any]] = [
+            {"role": "system", "content": self.system_prompt},
+            {"role": "user", "content": task_prompt},
+        ]
+        t0, prompt_toks, comp_toks, step = time.perf_counter(), 0, 0, 0
+        schemas = self.tools.schemas
+
+        while step < self.config.max_steps:
+            if time.perf_counter() - t0 >= self.config.max_wall_time_s:
+                return self._finish("failed", "wall_time_exceeded", step, prompt_toks, comp_toks, t0)
+            if prompt_toks + comp_toks >= self.config.max_tokens:
+                return self._finish("failed", "token_budget_exceeded", step, prompt_toks, comp_toks, t0)
+
+            step += 1
+            messages = compact_messages(
+                messages, max_tokens=self.config.context_max_tokens, summarizer=self._summarize,
+            )
+            try:
+                resp = self.client.chat(messages, tools=schemas)
+            except Exception as exc:
+                self.tracer.log_llm(
+                    step=step, request_id="chatcmpl-error", start="", end="", messages=messages,
+                    tools=schemas, output=None, usage={}, ttft_ms=None, error=str(exc),
+                )
+                return self._finish("failed", f"llm_error: {exc}", step, prompt_toks, comp_toks, t0)
+
+            prompt_toks += int(resp.usage.get("prompt_tokens") or 0)
+            comp_toks += int(resp.usage.get("completion_tokens") or 0)
+            self.tracer.log_llm(
+                step=step, request_id=resp.request_id, start=resp.start_iso, end=resp.end_iso,
+                messages=messages, tools=schemas, output=resp.message, usage=resp.usage,
+                ttft_ms=resp.ttft_ms, tpot_ms=resp.tpot_ms, e2e_ms=resp.e2e_ms,
+            )
+            messages.append(resp.message)
+
+            if resp.tool_calls:
+                for tc in resp.tool_calls:
+                    fn = tc.get("function") or {}
+                    name, raw_args = fn.get("name", ""), fn.get("arguments", "{}")
+                    out, rc, changed, dur_ms = self.tools.execute(name, raw_args)
+                    try:
+                        parsed_args = json.loads(raw_args) if isinstance(raw_args, str) else raw_args
+                    except Exception:
+                        parsed_args = {"raw": raw_args}
+                    self.tracer.log_tool(
+                        step=step, tool=name, args=parsed_args, result=out,
+                        exit_code=rc, duration_ms=dur_ms, files_changed=changed,
+                    )
+                    messages.append({"role": "tool", "tool_call_id": tc.get("id", ""), "content": out})
+                continue
+
+            if self.config.verify_cmd:
+                v = self.sandbox.run_shell(self.config.verify_cmd, cwd=self.sandbox.root_dir)
+                self.tracer.log_tool(
+                    step=step, tool="verify_cmd", args={"command": self.config.verify_cmd},
+                    result=v.output, exit_code=v.returncode, duration_ms=v.duration_ms, files_changed=[],
+                )
+                if v.returncode != 0:
+                    messages.append({
+                        "role": "user",
+                        "content": f"Verification failed (exit={v.returncode}):\n{v.output}\nFix the issues and verify again.",
+                    })
+                    continue
+
+            git_info = (
+                auto_commit_product(self.sandbox.root_dir, module=self.config.module, run_id=self.tracer.run_id)
+                if self.config.auto_commit else None
+            )
+            return self._finish("completed", "verified_and_done", step, prompt_toks, comp_toks, t0, resp.content, git_info)
+
+        return self._finish("failed", "max_steps_exceeded", step, prompt_toks, comp_toks, t0)
