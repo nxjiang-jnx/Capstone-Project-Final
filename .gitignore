@@ -19,3 +19,7 @@ appworld_data/
 # 本地参考题目文档与汇报课件（不纳入代码仓库）
 顶点课程期末大作业.pdf
 *.pptx
+traces/group2_*
+traces/appworld_*
+traces/*.log
+eval/results/appworld_*.json
