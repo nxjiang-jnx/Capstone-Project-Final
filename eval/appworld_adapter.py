@@ -22,8 +22,9 @@ APPWORLD_SYSTEM = (
     "4. Fetch credentials/profile via apis.supervisor APIs when needed and paginate carefully.\n"
     "5. Keep print() outputs compact (select only needed fields; avoid dumping huge raw objects).\n"
     "6. Final submission via apis.supervisor.complete_task():\n"
-    "   - Action-only tasks (modifying files/playlists/messages/records without a question): call apis.supervisor.complete_task() with NO answer argument.\n"
-    "   - Question tasks asking for a value/count/amount/name: pass ONLY the bare value to answer=... (e.g. answer=1029.0, NO '$' currency sign, units, or prose)."
+    "   - Check apis.api_docs.show_api_doc(app_name='supervisor', api_name='complete_task') if unsure of its signature.\n"
+    "   - If the instruction only requests actions and does not ask a question, call apis.supervisor.complete_task() with no answer argument.\n"
+    "   - If the instruction explicitly asks for an answer, pass only the concise raw answer value to answer= (no formatting symbols, units, or extra prose)."
 )
 APPWORLD_SCHEMAS = [
     TOOL_SCHEMAS[0],
