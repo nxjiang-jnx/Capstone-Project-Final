@@ -23,3 +23,5 @@ traces/group2_*
 traces/appworld_*
 traces/*.log
 eval/results/appworld_*.json
+
+reference_3d/

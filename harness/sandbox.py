@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import signal
 import subprocess
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -52,6 +53,9 @@ class WorkspaceSandbox:
 
     def resolve_write_path(self, path: str | Path) -> Path:
         resolved = self._resolve(path)
+        vendor_dir = (self.root_dir / "product" / "vendor").resolve()
+        if resolved.is_relative_to(vendor_dir):
+            raise SandboxError(f"Write denied for read-only vendor dir: {resolved}")
         if any(resolved.is_relative_to(wdir) for wdir in self.writable_dirs):
             return resolved
         allowed = ", ".join(str(d) for d in self.writable_dirs)
@@ -84,6 +88,8 @@ class WorkspaceSandbox:
         run_cwd = self.resolve_read_path(cwd) if cwd else self.writable_dirs[0]
         limit = timeout or self.cmd_timeout
         env = os.environ.copy()
+        py_bin = str(Path(sys.executable).resolve().parent)
+        env["PATH"] = f"{py_bin}:{env.get('PATH', '')}"
         env.update({"NO_PROXY": "127.0.0.1,localhost,::1", "no_proxy": "127.0.0.1,localhost,::1"})
         t0 = real_monotonic()
         proc = subprocess.Popen(

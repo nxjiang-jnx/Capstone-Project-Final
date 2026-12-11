@@ -76,8 +76,11 @@ TOOL_SCHEMAS: list[dict[str, Any]] = [
     _schema("run_shell", "Run a shell command inside the sandbox.", {
         "command": {"type": "string"}, "timeout": {"type": "integer"},
     }, ["command"]),
-    _schema("inspect_page", "Inspect product HTML/Three.js page via headless browser at ?p= positions.", {
-        "entry": {"type": "string"}, "positions": {"type": "array", "items": {"type": "number"}},
+    _schema("inspect_page", "Inspect product Three.js 3D page via headless WebGL browser at ?p= scroll positions and/or ?view= landmark views; returns geometric (bbox, ground_gap, frustum, triangles, 404/errors) and visual (luma, std, inter-view diff, FPS, screenshots) diagnostics.", {
+        "entry": {"type": "string"},
+        "positions": {"type": "array", "items": {"type": "number"}},
+        "views": {"type": "array", "items": {"type": "string"}},
+        "mode": {"type": "string"},
     }, []),
 ]
 
@@ -148,8 +151,21 @@ class ToolRegistry:
         tag = "TIMEOUT" if res.timed_out else f"exit={res.returncode}"
         return f"[{tag}, {res.duration_ms}ms]\n{res.output}", res.returncode
 
-    def _inspect_page(self, entry: str = "index.html", positions: list[float] | None = None) -> tuple[str, int]:
-        res = inspect_web_page(self.sandbox.writable_dirs[0], self.shots_dir, entry=entry, positions=positions)
+    def _inspect_page(
+        self,
+        entry: str = "index.html",
+        positions: list[float] | None = None,
+        views: list[str] | None = None,
+        mode: str | None = None,
+    ) -> tuple[str, int]:
+        res = inspect_web_page(
+            self.sandbox.writable_dirs[0],
+            self.shots_dir,
+            entry=entry,
+            positions=positions,
+            views=views,
+            mode=mode,
+        )
         return json.dumps(res, ensure_ascii=False, indent=2), (0 if res.get("ok") else 1)
 
     def execute(self, name: str, raw_args: str | dict[str, Any]) -> tuple[str, int, list[str], int]:

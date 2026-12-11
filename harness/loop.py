@@ -30,7 +30,9 @@ class RunConfig:
     max_steps: int = 25
     max_tokens: int = 200000
     max_wall_time_s: int = 600
-    context_max_tokens: int = 24000
+    context_max_tokens: int = 22000
+    max_output_tokens: int = 8192
+    verify_timeout_s: int = 120
     verify_cmd: str | None = None
     auto_commit: bool = True
 
@@ -100,7 +102,7 @@ class CodingAgentLoop:
                 messages, max_tokens=self.config.context_max_tokens, summarizer=self._summarize,
             )
             try:
-                resp = self.client.chat(messages, tools=schemas)
+                resp = self.client.chat(messages, tools=schemas, max_tokens=self.config.max_output_tokens)
             except Exception as exc:
                 self.tracer.log_llm(
                     step=step, request_id="chatcmpl-error", start="", end="", messages=messages,
@@ -134,7 +136,9 @@ class CodingAgentLoop:
                 continue
 
             if self.config.verify_cmd:
-                v = self.sandbox.run_shell(self.config.verify_cmd, cwd=self.sandbox.root_dir)
+                v = self.sandbox.run_shell(
+                    self.config.verify_cmd, cwd=self.sandbox.root_dir, timeout=self.config.verify_timeout_s,
+                )
                 self.tracer.log_tool(
                     step=step, tool="verify_cmd", args={"command": self.config.verify_cmd},
                     result=v.output, exit_code=v.returncode, duration_ms=v.duration_ms, files_changed=[],

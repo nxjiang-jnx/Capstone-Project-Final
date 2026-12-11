@@ -1,0 +1,241 @@
+{
+  "project": "Beijing Iconic Landmarks 3D Interactive Scroll Showcase",
+  "coordinate_frame": {
+    "up_axis": "Y",
+    "ground_y": 0,
+    "north_direction": "-Z",
+    "east_direction": "+X",
+    "units_note": "Stylized architectural scale (~1 unit ≈ 4-5m with hero landmark emphasis)"
+  },
+  "atmosphere_presets": {
+    "dusk": {
+      "label": "暮色京华",
+      "sky_top": "#0b1630",
+      "sky_horizon": "#c86d44",
+      "fog_color": "#2a2038",
+      "fog_density": 0.0019,
+      "sun_color": "#ffae66",
+      "sun_intensity": 2.4,
+      "sun_position": [140, 68, 95],
+      "hemi_sky": "#6d88c4",
+      "hemi_ground": "#221a28",
+      "hemi_intensity": 0.95,
+      "emissive_boost": 1.0
+    },
+    "day": {
+      "label": "晴空御景",
+      "sky_top": "#2d68b8",
+      "sky_horizon": "#cfe2f5",
+      "fog_color": "#b7cde3",
+      "fog_density": 0.0012,
+      "sun_color": "#fff5e4",
+      "sun_intensity": 2.7,
+      "sun_position": [110, 145, 110],
+      "hemi_sky": "#a8d0ff",
+      "hemi_ground": "#4b4744",
+      "hemi_intensity": 1.15,
+      "emissive_boost": 0.35
+    },
+    "night": {
+      "label": "璀璨夜京",
+      "sky_top": "#040814",
+      "sky_horizon": "#152544",
+      "fog_color": "#091124",
+      "fog_density": 0.0021,
+      "sun_color": "#6488d8",
+      "sun_intensity": 0.9,
+      "sun_position": [-90, 95, 70],
+      "hemi_sky": "#2c467a",
+      "hemi_ground": "#0c0f1a",
+      "hemi_intensity": 0.65,
+      "emissive_boost": 1.55
+    }
+  },
+  "landmarks": {
+    "forbidden_city": {
+      "name_zh": "故宫太和殿中轴建筑群",
+      "name_en": "Forbidden City Imperial Axis",
+      "center": [0, 0, 72],
+      "footprint": { "width": 104, "depth": 96 },
+      "expected_bbox_min_size": [70, 20, 65],
+      "palette": {
+        "imperial_gold_roof": "#d4a024",
+        "vermilion_wall": "#9e1f1c",
+        "white_marble": "#ede6d6",
+        "courtyard_stone": "#7d7569",
+        "eave_teal": "#1c5d57",
+        "moat_water": "#163242"
+      },
+      "components": [
+        {
+          "id": "taihe_hall",
+          "name": "太和殿 (Hall of Supreme Harmony)",
+          "position": [0, 0, 60],
+          "podium_tiers": [
+            { "width": 46, "depth": 30, "height": 2.6 },
+            { "width": 40, "depth": 25, "height": 2.4 },
+            { "width": 34, "depth": 20, "height": 2.2 }
+          ],
+          "hall_body": { "width": 28, "depth": 15, "height": 8.6, "front_bays": 11, "side_bays": 5 },
+          "roof": { "style": "double_eave_curved_hip", "lower_width": 35, "lower_depth": 21, "upper_width": 27, "upper_depth": 15, "peak_y": 26.5 }
+        },
+        {
+          "id": "taihe_gate",
+          "name": "太和门 (Gate of Supreme Harmony)",
+          "position": [0, 0, 96],
+          "size": [28, 13.5, 11]
+        },
+        {
+          "id": "golden_water_river",
+          "name": "内金水河与五座汉白玉金水桥",
+          "position": [0, 0, 107],
+          "bridges": 5
+        },
+        {
+          "id": "palace_enclosure",
+          "name": "朱红宫墙、东西配阁与四角角楼",
+          "wall_bounds": { "x": 48, "z_north": 28, "z_south": 114, "height": 5.8 },
+          "corner_towers": 4,
+          "side_pavilions": 2
+        }
+      ]
+    },
+    "cbd": {
+      "name_zh": "国贸 CBD 天际线建筑群",
+      "name_en": "Beijing CBD Skyline",
+      "center": [88, 0, -18],
+      "footprint": { "width": 88, "depth": 88 },
+      "expected_bbox_min_size": [65, 78, 55],
+      "palette": {
+        "glass_blue": "#1a3b5c",
+        "champagne_gold": "#d6b06d",
+        "steel_dark": "#222936",
+        "window_warm": "#ffd88a",
+        "window_cool": "#8cd6ff",
+        "road_ribbon": "#ff8c42"
+      },
+      "components": [
+        {
+          "id": "china_zun",
+          "name": "中国尊 (CITIC Tower, 528m)",
+          "position": [86, 0, -24],
+          "height": 96,
+          "base_width": 19,
+          "waist_width": 13,
+          "waist_y": 54,
+          "crown_width": 17.5,
+          "style": "hourglass_tapered_vessel_with_diagrid_fins"
+        },
+        {
+          "id": "cctv_hq",
+          "name": "央视总部大楼 (CCTV HQ, 234m)",
+          "position": [62, 0, -34],
+          "height": 54,
+          "podium": [28, 4, 24],
+          "tower_lean_deg": 6,
+          "cantilever_y": [40, 54],
+          "style": "twin_leaning_towers_cantilevered_L_loop_diagrid"
+        },
+        {
+          "id": "china_world_towers",
+          "name": "国贸三期 A/B 座",
+          "towers": [
+            { "id": "cwt_a", "position": [108, 0, -6], "width": 14, "depth": 14, "height": 68 },
+            { "id": "cwt_b", "position": [116, 0, -28], "width": 12.5, "depth": 12.5, "height": 58 }
+          ]
+        },
+        {
+          "id": "cbd_context_and_avenue",
+          "name": "国贸配楼群与长安街/三环流光立交",
+          "context_towers": 6,
+          "animated_traffic_streaks": true
+        }
+      ]
+    },
+    "olympic": {
+      "name_zh": "奥林匹克公园地标群",
+      "name_en": "Beijing Olympic Park",
+      "center": [-80, 0, -56],
+      "footprint": { "width": 96, "depth": 92 },
+      "expected_bbox_min_size": [65, 38, 60],
+      "palette": {
+        "nest_steel": "#a9b3be",
+        "nest_inner_crimson": "#c92727",
+        "nest_glow_amber": "#ff8038",
+        "water_cube_cyan": "#1cc6ff",
+        "water_cube_deep": "#0b4f8c",
+        "olympic_tower_silver": "#dce4ec",
+        "lake_water": "#12304c"
+      },
+      "components": [
+        {
+          "id": "birds_nest",
+          "name": "国家体育场·鸟巢 (National Stadium)",
+          "position": [-64, 0, -48],
+          "radius_x": 18,
+          "radius_z": 22,
+          "peak_height": 16.5,
+          "valley_height": 10.5,
+          "style": "saddle_elliptical_bowl_with_interwoven_steel_lattice"
+        },
+        {
+          "id": "water_cube",
+          "name": "国家游泳中心·水立方 (Water Cube)",
+          "position": [-104, 0, -50],
+          "size": [25, 10.5, 25],
+          "style": "translucent_voronoi_etfe_bubble_prism"
+        },
+        {
+          "id": "olympic_tower",
+          "name": "北京奥林匹克塔 (Olympic Tower)",
+          "position": [-84, 0, -86],
+          "max_height": 50,
+          "discs": 5,
+          "style": "five_staggered_viewing_discs_on_slender_shafts"
+        },
+        {
+          "id": "dragon_water_plaza",
+          "name": "龙形水系与庆典景观大道",
+          "position": [-82, 0, -24]
+        }
+      ]
+    }
+  },
+  "camera_views": {
+    "overview": {
+      "progress": 0.0,
+      "position": [8, 102, 196],
+      "target": [6, 16, -6],
+      "title": "京华全景 · 古今中轴",
+      "subtitle": "从紫禁城金顶中轴到国贸云端天际线，再至双奥之城，一卷纵览北京三维建筑群。"
+    },
+    "forbidden_city": {
+      "progress": 0.25,
+      "position": [30, 23, 128],
+      "target": [0, 11, 64],
+      "title": "紫禁之巅 · 故宫太和殿",
+      "subtitle": "三层汉白玉须弥座承托朱红十一开间殿宇，重檐庑殿金顶与内金水五桥构筑礼制中轴。"
+    },
+    "cbd": {
+      "progress": 0.55,
+      "position": [150, 38, 42],
+      "target": [84, 34, -20],
+      "title": "云端天际 · 国贸 CBD",
+      "subtitle": "528米中国尊收腰拔地而起，央视总部大楼双斜塔悬挑成环，勾勒现代首都金融地标群。"
+    },
+    "olympic": {
+      "progress": 0.82,
+      "position": [-138, 28, 10],
+      "target": [-80, 12, -52],
+      "title": "双奥荣光 · 鸟巢与水立方",
+      "subtitle": "交织钢构鞍形鸟巢透出炽热红光，与蔚蓝 ETFE 气泡水立方及五环奥林匹克塔遥相辉映。"
+    },
+    "night": {
+      "progress": 1.0,
+      "position": [-28, 64, 162],
+      "target": [26, 20, -16],
+      "title": "璀璨夜京 · 自由探索",
+      "subtitle": "暮色入夜，灯火点亮中轴与天际线。可切换昼夜氛围，或开启自由环视近距离巡览建筑细节。"
+    }
+  }
+}

@@ -9,7 +9,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from harness.llm_client import OpenAIStreamClient
-from harness.loop import CodingAgentLoop, RunConfig
+from harness.loop import CodingAgentLoop, DEFAULT_SYSTEM_PROMPT, RunConfig
+from harness.prompts_3d import BUILDER_3D_SYSTEM_PROMPT
 from harness.sandbox import WorkspaceSandbox
 from harness.tracer import TraceLogger
 
@@ -26,7 +27,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--model", help="Served model name (default: qwen3.8-27b)")
     p.add_argument("--max-steps", type=int, default=25)
     p.add_argument("--max-tokens", type=int, default=200000)
+    p.add_argument("--max-output-tokens", type=int, default=8192, help="Max output tokens per LLM turn")
     p.add_argument("--max-time", type=int, default=600, help="Wall-clock timeout in seconds")
+    p.add_argument("--verify-timeout", type=int, default=120, help="Acceptance command timeout in seconds")
+    p.add_argument("--mode", choices=["general", "3d"], default="general", help="Prompt profile: general or 3d architectural builder")
     p.add_argument("--enable-thinking", action="store_true", help="Enable Qwen3 thinking mode")
     p.add_argument("--no-commit", action="store_true", help="Disable auto git commit on pass")
     return p
@@ -58,8 +62,12 @@ def main(argv: list[str] | None = None) -> int:
     tracer = TraceLogger(ws / "traces", run_id=run_id, module=args.module, base_url=client.base_url)
     cfg = RunConfig(
         module=args.module, max_steps=args.max_steps, max_tokens=args.max_tokens,
-        max_wall_time_s=args.max_time, verify_cmd=args.verify_cmd, auto_commit=not args.no_commit,
+        max_output_tokens=args.max_output_tokens, max_wall_time_s=args.max_time,
+        verify_timeout_s=args.verify_timeout, verify_cmd=args.verify_cmd, auto_commit=not args.no_commit,
     )
-    summary = CodingAgentLoop(client=client, sandbox=sandbox, tracer=tracer, config=cfg).run("\n\n".join(parts))
+    sys_prompt = BUILDER_3D_SYSTEM_PROMPT if args.mode == "3d" else DEFAULT_SYSTEM_PROMPT
+    summary = CodingAgentLoop(
+        client=client, sandbox=sandbox, tracer=tracer, config=cfg, system_prompt=sys_prompt,
+    ).run("\n\n".join(parts))
     print(json.dumps(summary, ensure_ascii=False, indent=2))
     return 0 if summary["status"] == "completed" else 1
