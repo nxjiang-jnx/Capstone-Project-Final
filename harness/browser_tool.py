@@ -119,12 +119,28 @@ _IN_PAGE_PROBE_JS = """async () => {
                     }
                 }
             }
+            let lowestPart = null;
+            obj.traverse((node) => {
+                if (node.isMesh || node.isInstancedMesh) {
+                    const nb = new THREE.Box3().setFromObject(node);
+                    if (!nb.isEmpty() && (!lowestPart || nb.min.y < lowestPart.min_y)) {
+                        const nc = new THREE.Vector3();
+                        nb.getCenter(nc);
+                        lowestPart = {
+                            name: node.name || (node.parent && node.parent.name) || 'unnamed_mesh',
+                            min_y: Math.round(nb.min.y * 100) / 100,
+                            center: roundArr([nc.x, nc.y, nc.z]),
+                        };
+                    }
+                }
+            });
             landmarksReport[name] = {
                 mesh_count: stats.meshes,
                 triangle_count: stats.tris,
                 size: roundArr([size.x, size.y, size.z]),
                 center: roundArr([center.x, center.y, center.z]),
                 ground_gap: Math.round(box.min.y * 100) / 100,
+                lowest_part: lowestPart,
                 in_frustum_ratio: Math.round((visiblePts / totalPts) * 100) / 100,
             };
         }
