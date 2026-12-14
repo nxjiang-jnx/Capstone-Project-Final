@@ -52,3 +52,5 @@ The automated Playwright 3D verifier (`inspect_page` & `tasks/verify_m*.py`) ins
    - Use `Math.min(window.devicePixelRatio, 2)`, share geometries/materials or `InstancedMesh` for repeated elements (balustrade posts, city context blocks, window/traffic particles) so headless WebGL stays responsive and crisp.
 5. **Ground Alignment**:
    - Every landmark `THREE.Group` must have its base resting cleanly on `y = 0` (`|bbox.min.y| <= 1.5`). Never leave buildings floating!
+6. **Self-Contained Web Root (`product/`)**:
+   - The HTTP server serves ONLY `product/` as its web root (`/`). NEVER call `fetch('tasks/...')` or `fetch('../tasks/...')` from browser JS (that causes HTTP 404!). Put any runtime config/spec data inside `product/js/` (e.g., an ES module or inline constant).
