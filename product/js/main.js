@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/OrbitControls.js';
 import * as geoKit from './geo_kit.js';
 import { buildUrbanBase } from './urban_base.js';
+import { buildForbiddenCity } from './landmarks/forbidden_city.js';
 
 const SPEC = {
   atmosphere_presets: {
@@ -79,6 +80,10 @@ scene.add(ambient);
 const spec = SPEC;
 const urban = buildUrbanBase(spec, geoKit);
 scene.add(urban.group);
+
+/* ---------- M2 Forbidden City Imperial Axis ---------- */
+const forbiddenCityGroup = buildForbiddenCity(spec, geoKit);
+scene.add(forbiddenCityGroup);
 
 /* ---------- Atmosphere presets ---------- */
 const presets = spec.atmosphere_presets;
@@ -206,7 +211,7 @@ window.addEventListener('resize', () => {
 window.__THREE = THREE;
 window.__scene = scene;
 window.__camera = camera;
-window.__landmarks = {};
+window.__landmarks = { forbidden_city: forbiddenCityGroup };
 window.__app = {
   spec, presets, views,
   setMode: applyPreset,
