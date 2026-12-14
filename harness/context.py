@@ -17,8 +17,8 @@ def truncate_text(text: str, max_chars: int = 8000) -> str:
 
 
 def estimate_tokens(messages: list[dict[str, Any]]) -> int:
-    """Conservative token estimate (~2.3 chars/token for dense JS/JSON + Chinese text)."""
-    return int(len(json.dumps(messages, ensure_ascii=False, default=str)) / 2.3)
+    """Estimate token count (~2.9 chars/token for mixed code + JSON + Chinese)."""
+    return int(len(json.dumps(messages, ensure_ascii=False, default=str)) / 2.9)
 
 
 def _find_safe_split(messages: list[dict[str, Any]], start_idx: int, min_keep_tail: int) -> int:

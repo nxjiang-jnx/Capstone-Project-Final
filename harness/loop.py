@@ -30,7 +30,7 @@ class RunConfig:
     max_steps: int = 25
     max_tokens: int = 200000
     max_wall_time_s: int = 600
-    context_max_tokens: int = 19000
+    context_max_tokens: int = 23000
     max_output_tokens: int = 8192
     model_max_len: int = 32768
     verify_timeout_s: int = 120
@@ -90,6 +90,8 @@ class CodingAgentLoop:
             {"role": "user", "content": task_prompt},
         ]
         t0, prompt_toks, comp_toks, step = real_monotonic(), 0, 0, 0
+        last_prompt_toks = 0
+        seen_reads: dict[str, int] = {}
         schemas = self.tools.schemas
 
         while step < self.config.max_steps:
@@ -99,13 +101,16 @@ class CodingAgentLoop:
                 return self._finish("failed", "token_budget_exceeded", step, prompt_toks, comp_toks, t0)
 
             step += 1
+            prev_len = len(messages)
             messages = compact_messages(
-                messages, max_tokens=self.config.context_max_tokens, summarizer=self._summarize,
+                messages, max_tokens=self.config.context_max_tokens, keep_recent_tools=10, summarizer=self._summarize,
             )
-            est_prompt = estimate_tokens(messages) + 1200  # include tool schema overhead
+            if len(messages) < prev_len:
+                last_prompt_toks = 0
+            est_prompt = max(estimate_tokens(messages) + 1400, last_prompt_toks + 600)
             turn_max_tokens = max(
                 1024,
-                min(self.config.max_output_tokens, self.config.model_max_len - est_prompt - 1024),
+                min(self.config.max_output_tokens, self.config.model_max_len - est_prompt - 512),
             )
             try:
                 resp = self.client.chat(messages, tools=schemas, max_tokens=turn_max_tokens)
@@ -116,7 +121,8 @@ class CodingAgentLoop:
                 )
                 return self._finish("failed", f"llm_error: {exc}", step, prompt_toks, comp_toks, t0)
 
-            prompt_toks += int(resp.usage.get("prompt_tokens") or 0)
+            last_prompt_toks = int(resp.usage.get("prompt_tokens") or 0)
+            prompt_toks += last_prompt_toks
             comp_toks += int(resp.usage.get("completion_tokens") or 0)
             self.tracer.log_llm(
                 step=step, request_id=resp.request_id, start=resp.start_iso, end=resp.end_iso,
@@ -138,6 +144,11 @@ class CodingAgentLoop:
                         step=step, tool=name, args=parsed_args, result=out,
                         exit_code=rc, duration_ms=dur_ms, files_changed=changed,
                     )
+                    if name == "read_file":
+                        sig = f"{name}:{json.dumps(parsed_args, sort_keys=True, ensure_ascii=False)}"
+                        seen_reads[sig] = seen_reads.get(sig, 0) + 1
+                        if seen_reads[sig] >= 2:
+                            out = f"{out}\n\n[Harness Note: You have already read this exact range {seen_reads[sig]} times. Stop re-reading and proceed directly to write_file/edit_file.]"
                     messages.append({"role": "tool", "tool_call_id": tc.get("id", ""), "content": out})
                 continue
 
