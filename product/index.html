@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>京华三维 · 北京地标建筑群 3D 漫游</title>
+  <link rel="stylesheet" href="./css/style.css" />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "./vendor/three.module.min.js",
+      "three/addons/": "./vendor/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="canvas-wrap"></div>
+
+  <div id="scroll-track"></div>
+
+  <header id="hud" class="hud">
+    <div class="hud-top">
+      <div class="hud-title">
+        <span class="hud-brand">京华三维</span>
+        <span class="hud-sub">北京地标建筑群 · 3D 漫游</span>
+      </div>
+      <div class="hud-modes" id="hud-modes">
+        <button class="mode-btn active" data-mode="dusk">暮色京华</button>
+        <button class="mode-btn" data-mode="day">晴空御景</button>
+        <button class="mode-btn" data-mode="night">璀璨夜京</button>
+        <button class="mode-btn orbit-btn" id="orbit-toggle">自由环视</button>
+      </div>
+    </div>
+
+    <div class="hud-chapter" id="hud-chapter">
+      <div class="chapter-title" id="chapter-title">京华全景 · 古今中轴</div>
+      <div class="chapter-subtitle" id="chapter-subtitle">从紫禁城金顶中轴到国贸云端天际线，再至双奥之城，一卷纵览北京三维建筑群。</div>
+    </div>
+
+    <div class="hud-progress">
+      <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+      <div class="progress-label" id="progress-label">0%</div>
+    </div>
+  </header>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
