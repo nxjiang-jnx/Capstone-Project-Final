@@ -91,7 +91,9 @@ class CodingAgentLoop:
         ]
         t0, prompt_toks, comp_toks, step = real_monotonic(), 0, 0, 0
         last_prompt_toks = 0
-        seen_reads: dict[str, int] = {}
+        seen_calls: dict[str, int] = {}
+        steps_without_write = 0
+        has_written_any = False
         schemas = self.tools.schemas
 
         while step < self.config.max_steps:
@@ -132,10 +134,14 @@ class CodingAgentLoop:
             messages.append(resp.message)
 
             if resp.tool_calls:
+                step_wrote = False
                 for tc in resp.tool_calls:
                     fn = tc.get("function") or {}
                     name, raw_args = fn.get("name", ""), fn.get("arguments", "{}")
                     out, rc, changed, dur_ms = self.tools.execute(name, raw_args)
+                    if name in ("write_file", "edit_file") and rc == 0:
+                        step_wrote = True
+                        has_written_any = True
                     try:
                         parsed_args = json.loads(raw_args) if isinstance(raw_args, str) else raw_args
                     except Exception:
@@ -144,12 +150,25 @@ class CodingAgentLoop:
                         step=step, tool=name, args=parsed_args, result=out,
                         exit_code=rc, duration_ms=dur_ms, files_changed=changed,
                     )
-                    if name == "read_file":
+                    if name in ("read_file", "run_shell", "list_dir"):
                         sig = f"{name}:{json.dumps(parsed_args, sort_keys=True, ensure_ascii=False)}"
-                        seen_reads[sig] = seen_reads.get(sig, 0) + 1
-                        if seen_reads[sig] >= 2:
-                            out = f"{out}\n\n[Harness Note: You have already read this exact range {seen_reads[sig]} times. Stop re-reading and proceed directly to write_file/edit_file.]"
+                        seen_calls[sig] = seen_calls.get(sig, 0) + 1
+                        if seen_calls[sig] >= 2:
+                            out = f"{out}\n\n[Harness Guard: You already ran this exact {name} call {seen_calls[sig]} times. Do NOT repeat it — move directly to write_file, edit_file, or inspect_page.]"
                     messages.append({"role": "tool", "tool_call_id": tc.get("id", ""), "content": out})
+                if step_wrote or any((tc.get("function") or {}).get("name") == "inspect_page" for tc in resp.tool_calls):
+                    steps_without_write = 0
+                else:
+                    steps_without_write += 1
+                    if not has_written_any and steps_without_write >= 4:
+                        messages.append({
+                            "role": "user",
+                            "content": (
+                                f"[Harness Progress Gate] You have spent {steps_without_write} consecutive steps "
+                                "inspecting without writing any code. Stop reading/grepping now and IMMEDIATELY call "
+                                "write_file to create the required product/ module, then wire it and call inspect_page."
+                            ),
+                        })
                 continue
 
             if self.config.verify_cmd:
