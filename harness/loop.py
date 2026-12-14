@@ -6,7 +6,7 @@ import json
 from dataclasses import dataclass
 from typing import Any
 
-from harness.context import compact_messages, truncate_text
+from harness.context import compact_messages, estimate_tokens, truncate_text
 from harness.git_ops import auto_commit_product
 from harness.llm_client import OpenAIStreamClient
 from harness.sandbox import WorkspaceSandbox
@@ -30,8 +30,9 @@ class RunConfig:
     max_steps: int = 25
     max_tokens: int = 200000
     max_wall_time_s: int = 600
-    context_max_tokens: int = 22000
+    context_max_tokens: int = 19000
     max_output_tokens: int = 8192
+    model_max_len: int = 32768
     verify_timeout_s: int = 120
     verify_cmd: str | None = None
     auto_commit: bool = True
@@ -101,8 +102,13 @@ class CodingAgentLoop:
             messages = compact_messages(
                 messages, max_tokens=self.config.context_max_tokens, summarizer=self._summarize,
             )
+            est_prompt = estimate_tokens(messages) + 1200  # include tool schema overhead
+            turn_max_tokens = max(
+                1024,
+                min(self.config.max_output_tokens, self.config.model_max_len - est_prompt - 1024),
+            )
             try:
-                resp = self.client.chat(messages, tools=schemas, max_tokens=self.config.max_output_tokens)
+                resp = self.client.chat(messages, tools=schemas, max_tokens=turn_max_tokens)
             except Exception as exc:
                 self.tracer.log_llm(
                     step=step, request_id="chatcmpl-error", start="", end="", messages=messages,

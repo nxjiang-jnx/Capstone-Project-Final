@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
 from typing import Any
@@ -114,7 +115,17 @@ class OpenAIStreamClient:
         request_id, content_parts, reason_parts, tc_acc, usage = "", [], [], {}, {}
         token_times: list[float] = []
 
-        with build_opener(url).open(req, timeout=self.timeout) as resp:
+        try:
+            resp_ctx = build_opener(url).open(req, timeout=self.timeout)
+        except urllib.error.HTTPError as exc:
+            body = ""
+            try:
+                body = exc.read().decode("utf-8", errors="replace")[:500]
+            except Exception:
+                pass
+            raise RuntimeError(f"HTTP {exc.code} {exc.reason}: {body}") from exc
+
+        with resp_ctx as resp:
             for raw in resp:
                 line = raw.decode("utf-8", errors="replace").strip()
                 if not line.startswith("data:"):
