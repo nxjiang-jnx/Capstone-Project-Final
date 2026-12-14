@@ -4,6 +4,7 @@ import { OrbitControls } from 'three/addons/OrbitControls.js';
 import * as geoKit from './geo_kit.js';
 import { buildUrbanBase } from './urban_base.js';
 import { buildForbiddenCity } from './landmarks/forbidden_city.js';
+import { buildCBD } from './landmarks/cbd.js';
 
 const SPEC = {
   atmosphere_presets: {
@@ -211,7 +212,9 @@ window.addEventListener('resize', () => {
 window.__THREE = THREE;
 window.__scene = scene;
 window.__camera = camera;
-window.__landmarks = { forbidden_city: forbiddenCityGroup };
+const cbdGroup = buildCBD(spec, geoKit);
+scene.add(cbdGroup);
+window.__landmarks = { forbidden_city: forbiddenCityGroup, cbd: cbdGroup };
 window.__app = {
   spec, presets, views,
   setMode: applyPreset,
@@ -240,6 +243,8 @@ function animate() {
     controls.update();
   }
   updateHUD(scrollP);
+  const elapsed = performance.now() / 1000;
+  if (cbdGroup.userData.update) cbdGroup.userData.update(elapsed);
   renderer.render(scene, camera);
 }
 animate();
