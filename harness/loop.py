@@ -143,6 +143,14 @@ class CodingAgentLoop:
             )
             if len(messages) < prev_len:
                 last_prompt_toks = 0
+                if touched:
+                    # The text summarizer only sees a small excerpt. The list
+                    # of successful edits is exact, even after multiple summaries.
+                    messages.append({"role": "user", "content": (
+                        "[Workspace after compaction] Files changed so far: "
+                        + ", ".join(sorted(touched)) + ". Check existing interfaces before editing."
+                        + ("\nUnresolved feedback:\n" + pending_check if pending_check else "")
+                    )})
             est_prompt = max(estimate_tokens(messages) + 1400, last_prompt_toks + 600)
             turn_max_tokens = max(
                 1024,
@@ -186,6 +194,7 @@ class CodingAgentLoop:
                         last_feedback = truncate_text(out, max_chars=2200)
                     elif name in ("write_file", "edit_file") and rc:
                         pending_check = truncate_text(out, max_chars=720)
+                        last_feedback = truncate_text(out, max_chars=2200)
                     try:
                         parsed_args = json.loads(raw_args) if isinstance(raw_args, str) else raw_args
                     except Exception:
@@ -251,6 +260,21 @@ class CodingAgentLoop:
                     steps_without_write = 0
                 else:
                     steps_without_write += 1
+                    if steps_without_write >= 8 and pending_check and last_feedback and touched:
+                        # After a failed inspection, the model sometimes spends
+                        # all remaining turns re-reading unrelated tests. Keep
+                        # the original task, workspace, diagnostics and Trace.
+                        messages = [*messages[:2], {"role": "user", "content": (
+                            "[Resume repair] Inspection or validation is still failing. Files changed: "
+                            + ", ".join(sorted(touched))
+                            + ". Read the relevant product source, fix the measured failure there with "
+                            "edit_file, and inspect_page again. Re-reading test code has not helped. "
+                            "Address geometry or runtime errors before visual suggestions.\n"
+                            + last_feedback
+                        )}]
+                        steps_without_write = 0
+                        last_prompt_toks = 0
+                        continue
                     if steps_without_write >= 4:
                         if not has_written_any:
                             action = "Implement the requested change now using write_file or edit_file."

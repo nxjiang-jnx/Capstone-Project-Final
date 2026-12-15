@@ -79,6 +79,7 @@ class ThreeDHarnessTest(unittest.TestCase):
                 report, rc, _, _ = registry.execute("inspect_page", {})
                 self.assertEqual(rc, 1)
                 self.assertEqual(json.loads(report)["geometry_errors"], ["open seam"])
+                self.assertEqual(next(iter(json.loads(report))), "geometry_errors")
                 self.assertFalse(registry.reviewed)
                 self.assertEqual(critic.review.call_args.kwargs["geo_summary"]["geometry_errors"], ["open seam"])
                 rendered["total_triangles"] = 0

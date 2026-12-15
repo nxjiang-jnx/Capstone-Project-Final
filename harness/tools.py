@@ -233,6 +233,12 @@ class ToolRegistry:
                     f"VLM visual critic flagged issues (score={critique.get('score')}/10): "
                     f"{'; '.join(critique.get('defects') or [critique.get('summary', '')])}"
                 )
+        # A long screenshot review or a large scene dump can hide the actual
+        # exception in a truncated tool response. Preserve measurements first.
+        first = ("geometry_errors", "page_errors", "console_errors", "http_errors")
+        errors = {key: res[key] for key in first if res.get(key)}
+        if errors:
+            res = {**errors, **res}
         return json.dumps(res, ensure_ascii=False, indent=2), (0 if res.get("ok") else 1)
 
     def execute(self, name: str, raw_args: str | dict[str, Any]) -> tuple[str, int, list[str], int]:
