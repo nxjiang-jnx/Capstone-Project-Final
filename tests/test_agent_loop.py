@@ -67,7 +67,7 @@ class _LoopMockHandler(BaseHTTPRequestHandler):
 class AgentLoopTest(unittest.TestCase):
     def test_repeating_a_successful_edit_flags_a_cycle_without_altering_tool_evidence(self):
         with tempfile.TemporaryDirectory() as tmp:
-            edits = [("a", "b"), ("b", "a"), ("a", "b")]
+            edits = [("a", "b"), ("b", "a")] * 2
             sandbox = WorkspaceSandbox(tmp)
             (Path(tmp) / "product" / "sample").write_text("a")
             tracer = TraceLogger(Path(tmp) / "traces", run_id="cycle", module="test", base_url="")
@@ -81,15 +81,22 @@ class AgentLoopTest(unittest.TestCase):
             client.chat.side_effect = [
                 turn(i, {"path": "product/sample", "search": a, "replace": b})
                 for i, (a,b) in enumerate(edits, 1)
-            ] + [turn(4)]
+            ] + [turn(5)]
             CodingAgentLoop(client=client, sandbox=sandbox, tracer=tracer,
-                            config=RunConfig(max_steps=4, auto_commit=False)).run("edit")
+                            config=RunConfig(max_steps=5, auto_commit=False)).run("edit")
             events = [json.loads(row) for row in tracer.trace_path.read_text().splitlines()]
             records = [row["result"] for row in events if row["type"] == "tool"]
-            self.assertEqual(records, ["Updated product/sample (replaced 1 block)"] * 3)
-            last = [event for event in events if event["type"] == "llm"][-1]
-            snapshot = json.loads((tracer.msgs_dir / Path(last["messages"]).name).read_text())
-            self.assertIn("already succeeded in step 1", snapshot["messages"][-1]["content"])
+            self.assertEqual(records, ["Updated product/sample (replaced 1 block)"] * 4)
+            turns = [event for event in events if event["type"] == "llm"]
+            def snapshot(event):
+                return json.loads((tracer.msgs_dir / Path(event["messages"]).name).read_text())["messages"]
+            self.assertIn("already succeeded in step 1", snapshot(turns[-2])[-1]["content"])
+            reset = snapshot(turns[-1])
+            self.assertEqual(len(reset), 3)
+            self.assertEqual(reset[:2], snapshot(turns[0]))
+            self.assertIn("Replanning", reset[-1]["content"])
+            self.assertIn("product/sample", reset[-1]["content"])
+            self.assertEqual((Path(tmp) / "product" / "sample").read_text(), "a")
 
     def test_repeated_reads_after_failed_inspection_keep_the_actual_failure(self):
         with tempfile.TemporaryDirectory() as tmp:

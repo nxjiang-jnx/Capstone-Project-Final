@@ -116,6 +116,10 @@ class CodingAgentLoop:
         last_prompt_toks = 0
         seen_calls: dict[str, int] = {}
         applied_changes: dict[bytes, int] = {}
+        recent_writes: list[bytes] = []
+        touched: set[str] = set()
+        last_feedback = ""
+        restarts = 0
         steps_without_write = 0
         has_written_any = False
         pending_check = ""
@@ -173,6 +177,7 @@ class CodingAgentLoop:
                         pending_check = ""
                     elif name == "inspect_page":
                         pending_check = truncate_text(out, max_chars=720) if rc or not self.tools.reviewed else ""
+                        last_feedback = truncate_text(out, max_chars=2200)
                     elif name in ("write_file", "edit_file") and rc:
                         pending_check = truncate_text(out, max_chars=720)
                     try:
@@ -194,6 +199,8 @@ class CodingAgentLoop:
                                     "Inspect the result, identify the invariant both versions violate, "
                                     "then try a different construction. Avoid reverting again.")
                         applied_changes[signature] = step
+                        touched.update(changed)
+                        recent_writes = [*recent_writes[-3:], signature]
                     if name in ("read_file", "run_shell", "list_dir"):
                         sig = f"{name}:{json.dumps(parsed_args, sort_keys=True, ensure_ascii=False)}"
                         seen_calls[sig] = seen_calls.get(sig, 0) + 1
@@ -213,6 +220,23 @@ class CodingAgentLoop:
                             f"{name} exceeded {turn_max_tokens} tokens. This write failed. "
                             "First create a short working version (<1800 tokens), then expand one "
                             "function at a time via edit_file. Avoid long comments and repetition.")
+                if step_wrote and len(recent_writes) == 4 and recent_writes[:2] == recent_writes[2:]:
+                    # An A/B/A/B edit sequence persists even with advisory tool feedback.
+                    # Keep the real workspace and full Trace, remove the repeated examples
+                    # from the next prompt so greedy decoding can follow a new approach.
+                    restarts += 1
+                    if restarts > 2:
+                        return self._finish("failed", "repair_cycle_limit", step, prompt_toks, comp_toks, t0)
+                    messages = [*messages[:2], {"role": "user", "content": (
+                        "[Replanning after repeated edits] The previous attempts alternated the same two "
+                        "file changes twice without solving the problem. Existing files are preserved. "
+                        f"Changed files: {', '.join(sorted(touched))}. "
+                        "Inspect the current result, read the relevant section and choose another approach. "
+                        "Do not toggle the same changes again. Prefer built-in library geometry over custom "
+                        "index calculations. Check each independent cause. Last available feedback:\n" + last_feedback
+                    )}]
+                    recent_writes.clear()
+                    last_prompt_toks = 0
                 if step_wrote or any((tc.get("function") or {}).get("name") == "inspect_page" for tc in resp.tool_calls):
                     steps_without_write = 0
                 else:
@@ -251,6 +275,7 @@ class CodingAgentLoop:
                 )
                 if v.returncode != 0:
                     pending_check = truncate_text(v.output, max_chars=720)
+                    last_feedback = truncate_text(v.output, max_chars=2200)
                     messages.append({
                         "role": "user",
                         "content": f"Verification failed (exit={v.returncode}):\n{v.output}\nFix the issues and verify again.",
