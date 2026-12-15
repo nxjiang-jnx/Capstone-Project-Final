@@ -1,30 +1,32 @@
-# Study 01 · Imperial glazed hip roof
+# Study 01 · Golden glazed roof
 
-Create only product/vendor/arch/roof.js with one named export roof(w,d,h), returning a reusable local Three.js Object3D. Import from 'three'. First todo_write, list_dir product/vendor. Keep this a compact library component. Target 1800 to 2800 tokens in a single write_file. No other files. If there is an earlier version, check it first and preserve its good parts.
+Create only product/vendor/arch/roof.js. Single named export roof(w,d,h) returns a Group. Import local Three.js r170 from 'three'. First todo_write, list_dir product/vendor, then write_file once. The visual gallery takes care of rendering. After your write, inspect_page with no arguments.
 
-Design for a warm, luminous golden silhouette, soft concave slopes, gracefully upturned corners, fine tile shadows and a dark teal line along the eaves. Four closed connected slopes. X across the facade, +Z south, Y up. Reference dimensions 35 wide, 21 deep, 6 rise. Build all parts in these reference coordinates, then scale the resulting group independently in X, Y and Z. Important sizes are 44 by 26 with a rise of only 2.8, 39 by 22.4 with a rise of 6.8, and 13.2 by 9.6 with a rise of 2.5. Do not use a single scale factor.
+Use the built-in PlaneGeometry primitive for ALL four slopes. It already provides a complete indexed mesh, correct winding, coordinates and UVs. Deform those vertices. NO custom triangle indices, no hand-built grids, no wrapping or stitching, no cross product. The traditional wudian roof has two trapezoid slopes and two triangular ends. Make just two templates (front, right), each cloned and rotated half a turn around Y to make the opposite face.
 
-## Exact cross sections
+## Exact template coordinates measured on a 35 × 21 × 6 roof
 
-| Half width | Half depth | Middle | Corner |
+Each template is a PlaneGeometry of width 2, height 1, 32 width segments and 10 height segments. Its original x goes from -1 to +1 in every row. Keep it as the horizontal parameter. Each row contains 33 vertices. Rows are in the file order below, top down. The first is at the ridge. The last is at the eaves.
+
+| Half width | Half depth | Middle Y | End Y |
 | ---: | ---: | ---: | ---: |
-| 17.5 | 10.5 | 0 | .88 |
-| 16.5375 | 9.45 | .30 | .85 |
-| 15.575 | 8.40 | .68 | .99 |
-| 14.6125 | 7.35 | 1.13 | 1.31 |
-| 13.65 | 6.30 | 1.64 | 1.74 |
-| 12.6875 | 5.25 | 2.21 | 2.27 |
-| 11.725 | 4.20 | 2.84 | 2.88 |
-| 10.7625 | 3.15 | 3.54 | 3.56 |
-| 9.80 | 2.10 | 4.30 | 4.31 |
-| 8.8375 | 1.05 | 5.12 | 5.12 |
 | 7.875 | 0 | 6 | 6 |
+| 8.8375 | 1.05 | 5.12 | 5.12 |
+| 9.80 | 2.10 | 4.30 | 4.31 |
+| 10.7625 | 3.15 | 3.54 | 3.56 |
+| 11.725 | 4.20 | 2.84 | 2.88 |
+| 12.6875 | 5.25 | 2.21 | 2.27 |
+| 13.65 | 6.30 | 1.64 | 1.74 |
+| 14.6125 | 7.35 | 1.13 | 1.31 |
+| 15.575 | 8.40 | .68 | .99 |
+| 16.5375 | 9.45 | .30 | .85 |
+| 17.5 | 10.5 | 0 | .88 |
 
-Each of the eleven table rows describes the four edges of a rectangle, ending in a level line at y=6. Use the entries directly. The heights in the table ALREADY include the entire lift. At the middle of each edge the height is Middle, at both ends the height is exactly Corner. Interpolate heights using the fourth power of the fraction of distance from the middle to the end. No additional lift at any point. Adjacent edges share the same corner in 3D. The final ridge is level end to end. Four indexed rectangular grids, one per face, with 32 equal intervals across each edge. Order each rectangle counterclockwise viewed from above, starting at the front left, moving to the front right, then back right, then back left. With that perimeter direction the first triangle of each quad goes from an outer vertex along the perimeter, then inward to the next smaller rectangle. Normals must point up. Use DoubleSide for the tile material.
+* Front sheet. On each row the leftmost xyz is (negative half width, End Y, half depth). Middle is (0, Middle Y, half depth). Rightmost is (half width, End Y, half depth). Z is always that row's half depth. X is the original horizontal parameter times that row's half width.
+* Right sheet. Each row has constant X equal to that row's half width. Z goes from positive half depth at left through zero to negative half depth at right. The first row collapses to a point. Both sheets share the identical end heights.
+* Y between center and ends of every row is a fourth-power interpolation of Middle Y to End Y by distance from the center. The lift is already in this table. For both sheets retain original V, set U using the new physical X on the front and negative Z on the right at the same physical tile pitch. Recompute smooth normals at the end. DoubleSide. Clone each for its opposite face rotated 180 degrees about Y.
+* Each eave fascia is a shallow teal band .30 deep. Reuse the eave row positions for its top edge. Use a second PlaneGeometry with 32 width segments and only one height segment. Place its top row exactly along the eave. Bottom row below it at the same X and Z. Rotate copies for the back and left. Avoid flat boxes under lifted edges.
+* Gold ochre sRGB CanvasTexture with fine rounded barrel tile shading and narrow overlapping horizontal courses. Roughly 110 ribs across, soft weathering, mipmaps, anisotropy. Warm glossy MeshStandardMaterial. Raised ceramic central ridge at y=6 along X with small finials. Four curved golden hip ridges follow the actual table corners at End Y with tube radius .12. No loose rods, beads or extra ornaments. Never add lights. Cast and receive shadows.
+* Build the entire reference roof once. Return a clone with group scale of width/35, rise/6 and depth/21 on the respective X, Y, Z axes. The gallery checks a wide flat apron and small pavilions too. Reuse geometry and materials. Keep the code short, under 2900 tokens.
 
-## Materials and silhouette
-
-* Shared warm ochre glazed MeshStandardMaterial with high resolution sRGB CanvasTexture, narrow overlapping rows, fine barrel tile shading, roughly 120 tile ribs across. Subtle patina, moderate gloss, anisotropy. Map U according to actual X for front/back and actual Z for the sides, V along the slope. Parallel ribs, never a pinched fan.
-* A continuous teal fascia strip .27 deep immediately below the lowest row around all four sides, including the eave lift. A thin attached orange rim, raised central terracotta ridge and small upturned finials at both ends. The four diagonal ridges should sweep along the row corners at the exact Corner heights with fine gilded trim. No loose rods or beads, no heavy extra decorations. Aim <20 draws. Cast and receive shadows. No lights.
-
-Call inspect_page without arguments for two views and gallery ray tests. Pay attention to geometry_errors, app_state and the visual critique. Use edit_file to correct any defects. Inspect again after edits. Finish briefly after passing.
+Review gallery geometry_errors and visual feedback, refine via edit_file, check again. Finish with a brief reply when clean.
