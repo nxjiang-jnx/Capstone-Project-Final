@@ -71,11 +71,15 @@ def main(argv: list[str] | None = None) -> int:
     )
     sys_prompt = BUILDER_3D_SYSTEM_PROMPT if args.mode == "3d" else DEFAULT_SYSTEM_PROMPT
     if args.mode == "sdk":
+        target = f"product/vendor/arch/{study}.js" if study else "product/vendor/arch_sdk.js"
+        if (ws / target).is_file():
+            first = f"Start with todo_write and read_file {target}. Repair this existing file with small edit_file patches."
+        else:
+            first = ("Start with todo_write and list_dir of product/vendor. Use write_file once for the single "
+                     "file, then small edit_file patches. Keep the first write below 5000 tokens.")
         sys_prompt += (
             "\nImplement only the specified architecture study. You already have the full spec. "
-            "Start with todo_write and list_dir of product/vendor, then write_file. "
-            "Use one tool call per turn. One write_file for the single file, then only small edit_file patches. "
-            "Keep the initial write below 5000 tokens. Keep the specified built-in geometry during repairs. "
+            f"{first} Use one tool call per turn. Keep the specified built-in geometry during repairs. "
             "Only after writing, inspect_page with no arguments loads two read-only gallery views and "
             "returns a visual review and numerical app_state.errors. Fix defects via edit_file, then review again. "
             "When clean give one brief final reply without tools to trigger acceptance."
