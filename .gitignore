@@ -25,3 +25,9 @@ traces/*.log
 eval/results/appworld_*.json
 
 reference_3d/
+
+# Raw runs stay local. Export only the selected project evidence for course delivery.
+traces/*
+!traces/.gitkeep
+.delivery/
+.runs/
