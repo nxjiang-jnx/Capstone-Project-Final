@@ -79,7 +79,7 @@ function verifySeams(m) {
   const span=coords.map(a=>a.length?Math.max(...a)-Math.min(...a):0);
   if(edges.length<110 || span.some(n=>n<.91||n>1.5)) {
     check(false,'membrane: found '+edges.length+' seam edges spanning '+span.map(n=>n.toFixed(3)).join(' by ')+
-      '. Expect 110..1000 normalized edges over the full 1 by 1 panel. Each Voronoi seed polygon must be centered on its own site before clipping. A fixed small rectangle at the origin erases distant cells.');
+      '. Expect 110..1000 normalized edges over the full 1 by 1 panel. Inspect the clipping math, not the material. Start every polygon as the full canvas. The bisector goes through the MIDPOINT of the two sites. Clipping at the site itself collapses the cell.');
     return;
   }
   let crosses=0;
@@ -96,7 +96,7 @@ function verifySeams(m) {
   }
   state.cushions={edges:edges.length,crosses};
   check(crosses===0,'membrane: found '+crosses+' crossing seams. Adjacent Voronoi cells must share exactly one edge. '+
-    'Clip against all neighbors within two grid steps. Use actual neighbor coordinates. Only shift by plus or minus a WHOLE tile when wrapping outside the grid.');
+    'For one full panel, clip against all other sites using their actual pixel coordinates with no offsets.');
   check(m.bumpMap?.isTexture || m.normalMap?.isTexture,
     'membrane: supply a raised-center pillow height texture as bumpMap or normalMap for changing directional highlights.');
   check(m.displacementMap?.isTexture && m.displacementScale>=.065 && m.displacementScale<=.28,
