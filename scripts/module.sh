@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Run a fresh isolated task at the current commit. No edits to the source worktree.
+# Run an isolated task. Arguments after the stage are optional additional
+# requirements, a closed failed run ID and (for chained retries) its first ID.
 set -euo pipefail
 root=$(git rev-parse --show-toplevel)
 cd "$root"
@@ -66,14 +67,38 @@ fi
 curl -fsS --noproxy '*' --max-time 8 "${HARNESS_BASE_URL:-http://127.0.0.1:8102/v1}/models" >/dev/null
 run=$module-$(date -u +%Y%m%dT%H%M%SZ)-$("$python" -c 'import uuid;print(uuid.uuid4().hex[:6])')
 ws="$root/.runs/$run"
+extra=${2:-}
 mkdir -p "$root/traces" "$root/.runs"
 [[ -z $(git status --porcelain --untracked-files=all -- product) ]] || { echo 'Uncommitted changes in product/' >&2; exit 1; }
-git worktree add --detach "$ws" HEAD
-echo "Run $run at $(git rev-parse HEAD)"
+if [[ -n ${3:-} ]]; then
+  origin=${4:-$3}
+  for id in "$origin" "$3"; do
+    [[ $id =~ ^$module-[0-9]{8}T[0-9]{6}Z-[a-f0-9]{6}$ ]] || { echo 'Invalid prior run ID' >&2; exit 1; }
+  done
+  ws="$root/.runs/$origin"
+  [[ $(git -C "$ws" rev-parse --show-toplevel) == "$ws" ]]
+  base=$(git -C "$ws" rev-parse HEAD)
+  git merge-base --is-ancestor "$base" HEAD
+  git diff --exit-code "$base" HEAD -- product
+  # Nothing is copied or applied. The old worktree must match every tool
+  # result in the old trace byte-for-byte. The new run has its own records.
+  checkpoint=$("$python" - "$ws" "$root/traces/$3" "$module" <<'PY'
+import sys
+from pathlib import Path
+from scripts.audit_trace import checkpoint
+print(checkpoint(Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]))
+PY
+  )
+  echo "$checkpoint"
+  extra="$checkpoint"$'\n'"Continue your existing implementation from this exact workspace. Use small edit_file repairs. Inspect and verify the current result again."$'\n'"$extra"
+else
+  git worktree add --detach "$ws" HEAD
+fi
+echo "Run $run at $(git -C "$ws" rev-parse HEAD)"
 (
   cd "$ws"
   "$python" -u -m harness --mode "$mode" --vlm-review --module "$module" --run-id "$run" \
-    --traces-root "$root/traces" --task-file "tasks/m${stage}_$name.md" --task "${2:-}" \
+    --traces-root "$root/traces" --task-file "tasks/m${stage}_$name.md" --task "$extra" \
     --max-steps "$steps" --max-time "${MODULE_TIMEOUT:-$timeout}" --max-tokens "$tokens" --max-output-tokens 8192 \
     --verify-cmd "python3 tasks/verify_m$stage.py" --verify-timeout "${VERIFY_TIMEOUT:-900}"
 ) 2>&1 | tee "$root/traces/$run.log"

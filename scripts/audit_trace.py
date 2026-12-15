@@ -163,6 +163,7 @@ def check_images(folder, review, payload):
 
 
 def replay(repo, parent, commit, writes):
+    """Replay successful model calls in memory, then compare the commit or an unfinished worktree."""
     files, evidence = {}, {}
     existing = set(git(repo, "ls-tree", "-r", "--name-only", "-z", parent, "product").decode().split("\0"))
     for tool, request_id in writes:
@@ -179,7 +180,20 @@ def replay(repo, parent, commit, writes):
             check(old.count(args["search"]) == 1, f"Ambiguous edit: {path}")
             data = old.replace(args["search"], args["replace"], 1)
         files[path] = data.encode("utf-8")
-        evidence.setdefault(path, []).append({"step": tool["step"], "request_id": request_id})
+        evidence.setdefault(path, []).append({"run_id": tool["run_id"], "step": tool["step"], "request_id": request_id})
+    if commit is None:
+        # Checkpoint inspection is strictly read-only. Include untracked files,
+        # symlinks and ignored files so they cannot become an input silently.
+        expected_paths = (existing - {""}) | set(files)
+        disk_paths = {p.relative_to(repo).as_posix() for p in (repo / "product").rglob("*")
+                      if p.is_symlink() or not p.is_dir()}
+        check(disk_paths == expected_paths, f"Unexpected checkpoint paths: {sorted(disk_paths ^ expected_paths)}")
+        for path in expected_paths:
+            p = repo / path
+            check(not p.is_symlink() and p.is_file() and p.stat().st_nlink == 1, f"Aliased file: {path}")
+            expected_bytes = files[path] if path in files else blob(repo, parent, path)
+            check(p.read_bytes() == expected_bytes, f"Checkpoint bytes differ: {path}")
+        return {path: digest(data) for path, data in files.items()}
     changed = set(filter(None, git(repo, "diff", "--no-renames", "--name-only", "-z", parent, commit).decode().split("\0")))
     expected = {p for p, data in files.items() if p not in existing or blob(repo, parent, p) != data}
     check(changed and expected == changed, f"Unexplained commit changes: {sorted(expected ^ changed)}")
@@ -188,15 +202,22 @@ def replay(repo, parent, commit, writes):
     return {p: {"sha256": digest(files[p]), "writes": evidence[p]} for p in sorted(changed)}
 
 
-def audit(repo, folder):
+def collect_attempt(repo, folder, module, parent, *, final, seen):
+    """Walk explicit continuations, keeping every attempt's raw evidence separate."""
     run = folder.name
+    check(run not in seen and len(seen) < 25, "Cyclic or excessive run ancestry")
+    seen.add(run)
     rows = lines(folder / "trace.jsonl")
-    module = rows[0]["module"]
     check(all(r["run_id"] == run and r["module"] == module for r in rows), "Mixed run or module IDs")
     finish = rows[-1]
-    check(finish["type"] == "finish" and finish["status"] == "completed" and finish["reason"] == "verified_and_done",
-          "Run has no verified finish")
-    commit, parent = commit_for(repo, run, module)
+    check(finish["type"] == "finish", "Missing final Trace record")
+    if final:
+        check(finish["status"] == "completed" and finish["reason"] == "verified_and_done",
+              "Run has no verified finish")
+    else:
+        check(finish["status"] == "failed" and finish["reason"] in {
+            "max_steps_exceeded", "wall_time_exceeded", "token_budget_exceeded", "repair_cycle_limit"
+        }, "Continuation needs a closed, unsuccessful attempt")
     command = ["python3", f"tasks/verify_{module.split('-')[0]}.py"]
     task = "tasks/" + module.replace("-", "_") + ".md"
     spec = blob(repo, parent, task).decode()
@@ -205,6 +226,7 @@ def audit(repo, folder):
     roles = {}
     pending, snapshots = deque(), set()
     reviewed = False
+    ancestors = []
     for event in rows[:-1]:
         kind, step = event["type"], event["step"]
         if kind in ("llm", "vlm_review"):
@@ -216,6 +238,18 @@ def audit(repo, folder):
             if not requests:
                 prompt = payload["messages"][-1]["content"]
                 check(spec in prompt and " ".join(command) in prompt, "Task or acceptance command differs from Git")
+                match = re.search(r"^\[Harness continuation\] ([a-z0-9A-Z_-]+) ([a-f0-9]{64}) ([a-f0-9]{40})$",
+                                  prompt, re.MULTILINE)
+                if match:
+                    prior, sha, base = match.groups()
+                    check(base == parent, "Continuation used a different base")
+                    previous = folder.parent / prior
+                    check(digest((previous / "trace.jsonl").read_bytes()) == sha, "Parent trace digest mismatch")
+                    report, earlier = collect_attempt(repo, previous, module, parent, final=False, seen=seen)
+                    check(report["service"]["measurement_interval"][1] <= event["start"],
+                          "Overlapping continuation runs")
+                    ancestors = [*report.pop("previous_attempts", []), report]
+                    writes.extend(earlier)
             requests.append(event)
             role = "vlm" if kind == "vlm_review" else ("agent" if payload["tools"] else "summary")
             usage = roles.setdefault(role, {"requests": 0, "prompt_tokens": 0, "completion_tokens": 0})
@@ -256,16 +290,40 @@ def audit(repo, folder):
             reviewed = False
         else:
             check(not event["files_changed"], f"Unexplained change by {name}")
-    check(not pending and writes and reviewed, "Missing tool result, product write or passing post-write review")
-    check(checks and checks[-1] is rows[-2] and checks[-1]["exit_code"] == 0, "Missing final successful verifier")
-    check(re.search(r'"passed"\s*:\s*true\b', checks[-1]["result"]), "Missing affirmative verification output")
-    return {
-        "run_id": run, "module": module, "commit": commit, "parent": parent,
+    check(not pending and writes, "Missing tool result or product write")
+    if final:
+        check(reviewed, "Missing passing post-write review")
+        check(checks and checks[-1] is rows[-2] and checks[-1]["exit_code"] == 0, "Missing final successful verifier")
+        check(re.search(r'"passed"\s*:\s*true\b', checks[-1]["result"]), "Missing affirmative verification output")
+    report = {
+        "run_id": run, "module": module, "parent": parent, "status": finish["status"], "reason": finish["reason"],
         "trace_sha256": digest((folder / "trace.jsonl").read_bytes()),
         "steps": finish["steps"], "duration_ms": finish["duration_ms"], "reviews": reviews, "usage": roles,
-        "verification": {"command": checks[-1]["args"]["command"], "attempts": len(checks)},
-        "files": replay(repo, parent, commit, writes), "service": service_audit(folder, requests),
+        "verification": {"command": " ".join(command), "attempts": len(checks)},
+        "service": service_audit(folder, requests),
     }
+    if ancestors:
+        report["previous_attempts"] = ancestors
+    return report, writes
+
+
+def audit(repo, folder):
+    module = lines(folder / "trace.jsonl")[0]["module"]
+    commit, parent = commit_for(repo, folder.name, module)
+    report, writes = collect_attempt(repo, folder, module, parent, final=True, seen=set())
+    report.update(commit=commit, files=replay(repo, parent, commit, writes))
+    return report
+
+
+def checkpoint(repo, folder, module):
+    """Require the untouched previous run's exact worktree before continuing."""
+    check(re.fullmatch(r"m[0-5][a-g]?-[a-z-]+", module), "Invalid module")
+    parent = git(repo, "rev-parse", "HEAD").decode().strip()
+    check(not git(repo, "diff", "--cached", "--name-only"), "Staged changes in checkpoint")
+    check(not git(repo, "diff", "--name-only", "--", ".", ":(exclude)product"), "Changed harness or tasks")
+    report, writes = collect_attempt(repo, folder, module, parent, final=False, seen=set())
+    replay(repo, parent, None, writes)
+    return f"[Harness continuation] {folder.name} {report['trace_sha256']} {parent}"
 
 
 def check_tip(repo, reports):
