@@ -11,7 +11,7 @@ const diagridCache = new Map();
 // Bake two crossing ±45° graphite line families onto the glass map.
 function diagridMaterial(spacing, seed) {
   const key = seed + ':' + spacing;
-  if (diagridCache.has(key)) return diagGridCache.get(key);
+  if (diagridCache.has(key)) return diagridCache.get(key);
   const mat = glass(46, 54, seed);
   const map = mat.map;
   const c = map.image;
@@ -20,16 +20,13 @@ function diagridMaterial(spacing, seed) {
   const pitch = spacing * (W / 24); // px between parallel lines
   const draw = (slope) => {
     for (let b = -H; b <= W + H; b += pitch) {
-      // line: y = slope * x + b, clipped to canvas
-      const x0 = Math.max(-W, Math.min(W, -b / slope));
-      const x1 = Math.max(-W, Math.min(W, (H - b) / slope));
-      if (x1 < x0) continue;
+      // line: y = slope * x + b, full horizontal range; canvas clips
       g.strokeStyle = 'rgba(190,200,212,0.55)';
       g.lineWidth = 9;
-      g.beginPath(); g.moveTo(x0, slope * x0 + b); g.lineTo(x1, slope * x1 + b); g.stroke();
+      g.beginPath(); g.moveTo(0, slope * 0 + b); g.lineTo(W, slope * W + b); g.stroke();
       g.strokeStyle = 'rgba(16,19,24,0.9)';
       g.lineWidth = 6;
-      g.beginPath(); g.moveTo(x0, slope * x0 + b); g.lineTo(x1, slope * x1 + b); g.stroke();
+      g.beginPath(); g.moveTo(0, slope * 0 + b); g.lineTo(W, slope * W + b); g.stroke();
     }
   };
   draw(1);
