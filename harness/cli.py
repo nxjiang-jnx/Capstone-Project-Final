@@ -74,7 +74,8 @@ def main(argv: list[str] | None = None) -> int:
         sys_prompt += (
             "\nImplement only the specified architecture study. You already have the full spec. "
             "Start with todo_write and list_dir of product/vendor, then write_file. "
-            "Use one tool call per turn and keep every write below 5000 tokens. "
+            "Use one tool call per turn. One write_file for the single file, then only small edit_file patches. "
+            "Keep the initial write below 5000 tokens. Keep the specified built-in geometry during repairs. "
             "Only after writing, inspect_page with no arguments loads two read-only gallery views and "
             "returns a visual review and numerical app_state.errors. Fix defects via edit_file, then review again. "
             "When clean give one brief final reply without tools to trigger acceptance."

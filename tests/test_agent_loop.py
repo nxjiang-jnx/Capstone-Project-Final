@@ -65,6 +65,33 @@ class _LoopMockHandler(BaseHTTPRequestHandler):
 
 
 class AgentLoopTest(unittest.TestCase):
+    def test_sdk_moves_to_patch_schema_only_after_successful_write(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            sandbox = WorkspaceSandbox(tmp, allow_sdk=True, sdk_part="bridge")
+            tracer = TraceLogger(Path(tmp)/"traces", run_id="patch", module="test", base_url="")
+            client = Mock()
+            path = "product/vendor/arch/bridge.js"
+            def reply(i, name, args):
+                calls = [] if not name else [{"id": str(i), "type": "function", "function": {
+                    "name": name, "arguments": json.dumps(args)}}]
+                return LLMResponse(f"chatcmpl-{i}", {"role": "assistant", "content": "", "tool_calls": calls},
+                                   "", "", calls, {"prompt_tokens": 50, "completion_tokens": 10},
+                                   1, 1, 10, "2026-12-15T00:00:00Z", "2026-12-15T00:00:01Z")
+            client.chat.side_effect = [
+                reply(1,"write_file",{"path":"product/vendor/arch/other.js","content":"x"}),
+                reply(2,"write_file",{"path":path,"content":"abc"}),
+                reply(3,"edit_file",{"path":path,"search":"bc","replace":"yz"}),
+                reply(4,None,{})]
+            CodingAgentLoop(client=client,sandbox=sandbox,tracer=tracer,
+                            config=RunConfig(max_steps=4,auto_commit=False)).run("build")
+            turns = [json.loads(row) for row in tracer.trace_path.read_text().splitlines()]
+            tools = [{t["function"]["name"] for t in json.loads(
+                (tracer.msgs_dir/Path(e["messages"]).name).read_text())["tools"]}
+                for e in turns if e["type"]=="llm"]
+            self.assertEqual(["write_file" in names for names in tools], [True, True, False, False])
+            self.assertTrue(all({"edit_file","inspect_page","read_file","run_shell"} <= names for names in tools))
+            self.assertEqual((Path(tmp)/path).read_text(), "ayz")
+
     def test_repeating_a_successful_edit_flags_a_cycle_without_altering_tool_evidence(self):
         with tempfile.TemporaryDirectory() as tmp:
             edits = [("a", "b"), ("b", "a")] * 2

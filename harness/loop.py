@@ -124,6 +124,10 @@ class CodingAgentLoop:
         has_written_any = False
         pending_check = ""
         schemas = self.tools.schemas
+        # Each SDK study has exactly one writable file. Once it exists, present
+        # the local model with the patch tool for further changes. Re-sending an
+        # entire module for a one-line fix caused identical multi-minute writes.
+        patch_schemas = [s for s in schemas if s["function"]["name"] != "write_file"] if self.sandbox.allow_sdk else None
 
         while step < self.config.max_steps:
             if real_monotonic() - t0 >= self.config.max_wall_time_s:
@@ -144,6 +148,8 @@ class CodingAgentLoop:
                 1024,
                 min(self.config.max_output_tokens, self.config.model_max_len - est_prompt - 512),
             )
+            if has_written_any and patch_schemas:
+                schemas = patch_schemas
             started = now_iso()
             try:
                 resp = self.client.chat(messages, tools=schemas, max_tokens=turn_max_tokens)
@@ -201,6 +207,10 @@ class CodingAgentLoop:
                         applied_changes[signature] = step
                         touched.update(changed)
                         recent_writes = [*recent_writes[-3:], signature]
+                        if patch_schemas and name == "write_file":
+                            out += ("\n[Harness] Your single component file now exists. Check the live geometry "
+                                    "with inspect_page. For any repair, use edit_file to replace only the "
+                                    "affected lines. Look for the smallest cause of a failed measurement.")
                     if name in ("read_file", "run_shell", "list_dir"):
                         sig = f"{name}:{json.dumps(parsed_args, sort_keys=True, ensure_ascii=False)}"
                         seen_calls[sig] = seen_calls.get(sig, 0) + 1

@@ -6,20 +6,10 @@ The imperial bridge has a single shallow stone arch, two rows of carved open bal
 
 ## Exact deck cross section
 
-Use one stock BoxGeometry for the entire arch. Dimensions 5 × 1 × 15. Width and height segments 1 each, depth segments 20. This gives exactly the 21 Z stations in the table. The geometry is already oriented correctly. Leave X and Z unchanged. Only set Y of every existing vertex, then recompute vertex normals. The integer table index is the original signed Z divided by .75 then increased by 10. Vertices originally at positive Y take the Deck top height. Vertices originally at negative Y take the Underside height. At Z=0 these are 2.30 and 1.71 respectively, leaving the arch open below. Use all 21 rows. No custom faces or indices, no extrusion. The top itself is the walkway. No other mesh between the two railings, no separate underside, strips, plates, blocks, steps or supports.
+Use one stock BoxGeometry for the entire arch. Dimensions 5 × 1 × 15. Width and height segments 1 each, depth segments 20. This gives exactly the 21 Z stations in the table. The geometry is already oriented correctly. Leave X and Z unchanged. Only set Y of every existing vertex, then recompute vertex normals. The bridge is mirrored around its high point at Z=0. Use absolute distance from there, in steps of .75, to find the row in the half-profile below. Index 0 always means the HIGHEST elevation. Index 10 is ground. Vertices originally at positive Y take the Deck top height. Vertices originally at negative Y take the Underside height. At Z=0 these are 2.30 and 1.71 respectively, leaving the arch open below. The same 11 rows describe both halves. No custom faces or indices, no extrusion. The top itself is the walkway. No other mesh between the two railings, no separate underside, strips, plates, blocks, steps or supports.
 
-| Signed station | Deck top | Underside |
+| Distance from center | Deck top | Underside |
 | ---: | ---: | ---: |
-| -7.50 | 0 | 0 |
-| -6.75 | .437 | 0 |
-| -6.00 | .828 | .183 |
-| -5.25 | 1.173 | .541 |
-| -4.50 | 1.472 | .851 |
-| -3.75 | 1.725 | 1.114 |
-| -3.00 | 1.932 | 1.328 |
-| -2.25 | 2.093 | 1.495 |
-| -1.50 | 2.208 | 1.615 |
-| -.75 | 2.277 | 1.686 |
 | 0 | 2.300 | 1.710 |
 | .75 | 2.277 | 1.686 |
 | 1.50 | 2.208 | 1.615 |
@@ -35,6 +25,6 @@ Use one stock BoxGeometry for the entire arch. Dimensions 5 × 1 × 15. Width an
 ## Balustrades and stone
 
 * At x = ±2.30, post stations from −6.75 to +6.75 in steps of 1.5. Use the exact table height of the deck at that station. Each .23 square post starts on the deck and rises 1.0 to a slightly wider capstone. Small turned finial on each cap. There are exactly ten posts per side, twenty in total. Each InstancedMesh of posts and caps needs room for all 20 instances.
-* Two slender handrails .12 thick follow the top arc .86 ABOVE the deck, between the outer posts. Shallow lower carved panel band between .09 and .39 above the deck. Leave an open space under the handrail. Each uses the same BoxGeometry technique, length 13.5 and depth segments 18. For each vertex keep the original Y and add the deck top height at that station plus the band's center offset. Mirror exactly on both sides. No loose ends.
+* Two slender handrails .15 wide × .12 high follow the top arc .86 ABOVE the deck, between the outer posts. Shallow lower carved panel band .13 wide between .09 and .39 above the deck. Leave an open space under the handrail. Each uses the same BoxGeometry technique, length 13.5 and depth segments 18. Start the box at the correct width and thickness. Never scale a finished band. For each vertex keep the original Y and add the deck top height at that station plus the band's center offset. Mirror exactly on both sides. No loose ends.
 * Use warm pale stone, grey shaded arch edge, fine veining, a few irregular slab joints and restrained mottling. A seamless seeded sRGB CanvasTexture for marble, low contrast, roughness .47. Visible detail even in bright light. Distinct tones on capstones, rails, shaded underside and deck. Avoid pure white. Cast & receive shadows. No lights. Target 1800–2400 tokens.
 * The gallery checks center height, landing continuity, arch opening and exposed railings. The entire approach on each bank must stay clear. Preserve the table in all revisions.
