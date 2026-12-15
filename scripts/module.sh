@@ -21,6 +21,7 @@ case "$stage" in
   3a) name=cctv ;;
   3) name=cbd ;;
   4) name=olympic ;;
+  4b) name=framing ;;
   5) name=scroll_ui ;;
   *) echo 'Unknown stage' >&2; exit 2 ;;
 esac

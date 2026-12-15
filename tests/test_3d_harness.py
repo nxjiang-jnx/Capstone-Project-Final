@@ -149,6 +149,8 @@ window.__sceneReady = true;
             self.assertTrue(res["has_canvas"])
             self.assertIn("demo_tower", res["landmarks"])
             first = res["views"]["p000"]
+            self.assertEqual(first["viewport"], [1280, 720])
+            self.assertEqual(first["canvas"], [1280, 720])
             self.assertEqual(first["webgl"], {"available": True, "lost": False, "error": 0})
             self.assertEqual(first["performance"]["drawCalls"], 1)
             self.assertEqual(first["performance"]["renderedFrames"], 0)
@@ -165,6 +167,13 @@ window.__sceneReady = true;
             self.assertAlmostEqual(lm["ground_gap"], 0.0, places=1)
             self.assertGreater(lm["in_frustum_ratio"], 0.5)
             self.assertGreater(res["mean_inter_view_diff"], 1.0)
+            phone = inspect_web_page(prod, Path(tmp) / "shots", positions=[0.0], portrait=True)
+            self.assertTrue(phone["ok"], phone)
+            frame = phone["views"]["p000"]
+            self.assertEqual(frame["viewport"], [390, 844])
+            self.assertTrue(frame["screenshot"].endswith("_portrait.png"))
+            # The static test fixture intentionally has a fixed-size renderer.
+            self.assertNotEqual(frame["canvas"], frame["viewport"])
 
     def test_vlm_visual_critic_sends_image_url_and_logs_trace(self):
         from PIL import Image

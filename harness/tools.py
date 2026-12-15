@@ -81,6 +81,7 @@ TOOL_SCHEMAS: list[dict[str, Any]] = [
         "positions": {"type": "array", "items": {"type": "number"}},
         "views": {"type": "array", "items": {"type": "string"}},
         "mode": {"type": "string"},
+        "portrait": {"type": "boolean", "description": "Use a 390 by 844 touch viewport for the tour"},
         "vlm_review": {"type": "boolean"},
         "review_focus": {"type": "string"},
     }, []),
@@ -173,6 +174,7 @@ class ToolRegistry:
         mode: str | None = None,
         vlm_review: bool | None = None,
         review_focus: str = "",
+        portrait: bool = False,
     ) -> tuple[str, int]:
         self.inspections += 1
         if getattr(self.sandbox, "allow_sdk", False):
@@ -206,6 +208,7 @@ class ToolRegistry:
             positions=positions,
             views=views,
             mode=mode,
+            portrait=portrait,
         )
         # The reviewer can diagnose a visibly broken assembly even when ray
         # tests fail. A browser crash or a missing specimen has no useful view.

@@ -39,6 +39,7 @@ _STAGE_SUBJECTS = {
     "m3a-cctv": "CCTV loop, angled legs, overhang and podium. Other CBD towers follow next.",
     "m3-cbd": "The CBD skyline with the broad CCTV opening and the flared crown of CITIC Tower.",
     "m4-olympic": "Olympic Green, warm stadium bowl under silver lattice, blue ETFE and observation tower.",
+    "m4b-framing": "Camera composition across portrait and landscape. UI and labels are added in the next stage.",
     "m5-scroll-ui": "Complete exhibition. Review all visible controls, labels, composition and scene quality.",
 }
 
@@ -131,6 +132,7 @@ class VLMVisualCritic:
                     continue
                 view_states.append({"file": Path(view["screenshot"]).name, "requested": view.get("query"),
                                     "actual": {k: state.get(k) for k in ("progress", "chapter", "mode")},
+                                    "viewport": view.get("viewport"),
                                     "camera": (view.get("camera") or {}).get("position")})
             if view_states:
                 intro_lines.append("Check each query against its observed view, including unexpected resets. "

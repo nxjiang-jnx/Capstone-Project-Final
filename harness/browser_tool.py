@@ -199,6 +199,7 @@ _IN_PAGE_PROBE_JS = """async () => {
     return {
         hasCanvas: !!c,
         canvasSize: c ? [c.width, c.height] : [0, 0],
+        viewport: [innerWidth, innerHeight],
         sceneReady: Boolean(window.__sceneReady),
         webgl: glStatus,
         fps: +((frameCount ?? frames.n) * 1000 / Math.max(frames.dt, 1)).toFixed(2),
@@ -268,6 +269,7 @@ def inspect_web_page(
     mode: str | None = None,
     timeout_ms: int = 50000,
     wait_ready_ms: int = 30000,
+    portrait: bool = False,
 ) -> dict[str, Any]:
     """Serve product_dir over localhost and run Three.js geometric + visual checks via Playwright."""
     gallery = entry == "sdk_gallery.html"
@@ -333,7 +335,9 @@ def inspect_web_page(
             except Exception:
                 browser = p.firefox.launch(headless=True, executable_path="/usr/bin/firefox")
             try:
-                page = browser.new_page(viewport={"width": 1280, "height": 720}, service_workers="block")
+                phone = portrait and not gallery
+                viewport = {"width": 390, "height": 844} if phone else {"width": 1280, "height": 720}
+                page = browser.new_page(viewport=viewport, has_touch=phone, service_workers="block")
                 origin = f"http://127.0.0.1:{srv.server_port}/"
                 def local_only(route):
                     url = route.request.url
@@ -381,6 +385,8 @@ def inspect_web_page(
                         latest_landmarks = info["landmarks"]
 
                     suffix = f"_{_safe_tag(mode)}" if mode else ""
+                    if phone:
+                        suffix += "_portrait"
                     shot_path = shots_dir / f"shot_{tag}{suffix}.png"
                     page.screenshot(path=str(shot_path))
                     screenshots.append(str(shot_path))
@@ -391,6 +397,8 @@ def inspect_web_page(
 
                     view_reports[tag] = {
                         "query": query,
+                        "viewport": info.get("viewport"),
+                        "canvas": info.get("canvasSize"),
                         "scene_ready": info.get("sceneReady"),
                         "fps": info.get("fps"),
                         "webgl": gpu,
