@@ -14,6 +14,7 @@ case "$stage" in
   0g) name=prism ;;
   0) name=sdk ;;
   1) name=foundation ;;
+  1b) name=city_light ;;
   2a) name=taihe ;;
   2) name=forbidden_city ;;
   3a) name=cctv ;;
@@ -26,10 +27,12 @@ mode=3d
 # Full districts take several source files, reviews and interactive checks.
 steps=68
 tokens=1250000
+timeout=12600
 if [[ $stage == 0* ]]; then
   mode=sdk
   steps=42
   tokens=720000
+  timeout=8400
 fi
 python=${HARNESS_PYTHON:-$HOME/venvs/harness/bin/python}
 if [[ -z ${PLAYWRIGHT_BROWSERS_PATH:-} && -d $HOME/.agy-jnx/.cache/ms-playwright ]]; then
@@ -71,7 +74,7 @@ echo "Run $run at $(git rev-parse HEAD)"
   cd "$ws"
   "$python" -u -m harness --mode "$mode" --vlm-review --module "$module" --run-id "$run" \
     --traces-root "$root/traces" --task-file "tasks/m${stage}_$name.md" --task "${2:-}" \
-    --max-steps "$steps" --max-time "${MODULE_TIMEOUT:-8400}" --max-tokens "$tokens" --max-output-tokens 8192 \
+    --max-steps "$steps" --max-time "${MODULE_TIMEOUT:-$timeout}" --max-tokens "$tokens" --max-output-tokens 8192 \
     --verify-cmd "python3 tasks/verify_m$stage.py" --verify-timeout "${VERIFY_TIMEOUT:-900}"
 ) 2>&1 | tee "$root/traces/$run.log"
 # Keep the exact Harness commit, even if specifications have advanced in main.

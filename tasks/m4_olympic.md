@@ -11,5 +11,9 @@ Complete the third district with airy steel, a warm stadium bowl, luminous trans
 
 ## Park and lake
 
+The existing ../geo_kit.js exports rng(seed), marblePavingTexture(seed,size), makeCanvasTexture(size,painter,options) calling painter with the 2D context and square size, and instanced(geometry,material,transforms). Each transform supplies x y z position, optional rx ry rz in radians, optional sx sy sz for scale and optional color as a THREE.Color. This returns one InstancedMesh with shadows enabled. Reuse for repeated details.
+
+The original plaza sits at y=.02. Place water on top of it, followed by raised embankments. Use the actual thin polygon seams already visible on the membrane map and its normal and height textures. If adding roof seam geometry, its normalized coordinates are supplied as an array of four-number edges. Avoid double drawing overlapping segments.
+
 * Use stone-paved promenades, the row of illuminated totem columns along the axis between the venues, treelines, low mass planting and individually textured landscaping. A winding dragon-shaped lake runs just east of the stadium, near x=-39, z=-95..-16. Keep it from intersecting the stadium. Include sinuous embankments, one or two illuminated footbridges and calm blue-black water with fine specular ripples, warm and blue light reflections. Broader setting x -130..-30, z -103..-13. Ground y=0, no visible square around the entire parcel.
 * Use batched geometry, limited local light sources, realistic contact shadows and harmonious color. Update the illumination with the global atmosphere. Inspect positions [.82,.775] and [.82,.88] in day and night. Correct occlusions, clipped crowns, saturated surfaces and frame-time regressions. Then finish briefly.

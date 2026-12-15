@@ -11,6 +11,8 @@ Complete the existing district in product/js/landmarks/cbd.js using separate sma
 
 ## Night traffic
 
+The existing ../geo_kit.js exports rng(seed), marblePavingTexture(seed,size), makeCanvasTexture(size,painter,options) calling painter with the 2D context and square size, and instanced(geometry,material,transforms). Each transform supplies x y z position, optional rx ry rz in radians, optional sx sy sz for scale and optional color as a THREE.Color. This returns one InstancedMesh with shadows enabled. Reuse for repeated details. The original plaza sits at y=.02. Keep new paving and roads just above it and keep their layers separate.
+
 Two sweeping slender vehicular interchange ramps at the intersection of Chang'an Avenue (z=12) and East Third Ring. Raised realistic bridge decks with dark asphalt, lane dash lines, parapets, streetlights and regular supports that reach earth. Curved parallel paths should obey lane spacing. Animate little paired moving pearl headlamps, red tail lamps and restrained tapering trails flowing along the roads with elapsed time and opposite directions. More visible at night. Avoid a wall of floating neon. Keep podiums and roads separated.
 
 ## Rendering checks
