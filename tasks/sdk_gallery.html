@@ -92,6 +92,8 @@ function verifySeams(m) {
     'Use actual neighbor coordinates. Only shift by plus or minus a WHOLE tile when wrapping outside the grid.');
   check(m.bumpMap?.isTexture || m.normalMap?.isTexture,
     'membrane: supply a raised-center pillow height texture as bumpMap or normalMap for changing directional highlights.');
+  check(m.displacementMap?.isTexture && m.displacementScale>=.065 && m.displacementScale<=.28,
+    'membrane: use a grayscale displacementMap and about .17 displacementScale to inflate the subdivided swatch.');
 }
 
 function verifyMaterial(name,m) {
@@ -465,7 +467,10 @@ function audit(sdk) {
         // of the middle floors, where the light mask is easier to judge.
         const glass=name==='glass', zoom=glass && detail;
         const height=zoom?10:glass?32:24;
-        const plane=new T.PlaneGeometry(glass?16:24,height).translate(0,height/2,0);
+        // Both the gallery and the venue use a subdivided membrane panel so
+        // the material's own displacement map can raise the pillows.
+        const segments=glass?1:144;
+        const plane=new T.PlaneGeometry(glass?16:24,height,segments,segments).translate(0,height/2,0);
         if(zoom) {
           const uv=plane.attributes.uv;
           for(let i=0;i<uv.count;i++) uv.setY(i,.5+(uv.getY(i)-.5)*10/32);

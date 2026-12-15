@@ -191,9 +191,10 @@ class ToolRegistry:
                           "and sparse, restrained office lights without an overbright checkerboard"),
                 "tower": "A sealed leaning glass loft with a deliberate waist and flared crown",
                 "lattice": "An open steel stadium shell with an empty oculus and a saddle rim",
-                "membrane": ("A flat material swatch of blue ETFE cushions. Daylight and then dusk. "
-                             "Check for pillowy, irregular translucent-looking cells with detailed edges "
-                             "and no dark holes or harsh glowing grid"),
+                "membrane": ("An ETFE material swatch on a finely subdivided square panel using the "
+                             "material's own displacement. Daylight and then dusk. Check for pillowy, irregular "
+                             "translucent-looking blue cushions with shared edges, soft highlight gradients "
+                             "and no dark holes, crossing seams or harsh glowing grid"),
                 "prism": ("One angular sheared glass office volume with a deliberately sloped roof. "
                           "Check closed solid faces and a fitted graphite diagrid clipped to the facade"),
             }.get(mode, "Seven separate architectural samples")
