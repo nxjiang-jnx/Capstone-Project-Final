@@ -213,6 +213,26 @@ function verifyScaling(sdk,name){
         name+': parameters must resize all parts. With '+args.join(',')+' got '+size.toArray().map(v=>v.toFixed(2)));
   check(Math.abs(box.min.y)<.8 && size.y>=h*.85 && size.y<=h*(name==='bridge'?2.8:1.7),
         name+': vertical dimensions inconsistent for '+args.join(','));
+  if (name==='roof') {
+    // The lower, much flatter roof of a double-eaved hall is the most
+    // important non-uniform use. Scaling solely by rise shrinks its plan.
+    const apron=sdk.roof(44,26,2.8);
+    apron.updateMatrixWorld(true);
+    const box=new T.Box3().setFromObject(apron);
+    const span=box.getSize(new V());
+    let hits=0;
+    for(const sx of [-1,1]) for(const sz of [-1,1]){
+      for(const [x,z] of [[21.3,12.3],[21.3,1],[.3,12.5]]) {
+        const hit=shoot(apron,x*sx,12,z*sz);
+        if(hit && hit.point.y<1.2) hits++;
+      }
+    }
+    check(hits===12 && Math.abs(span.x-44)<1.5 && Math.abs(span.z-26)<1 &&
+          Math.abs(box.max.y-3)<.75,
+          'roof: low apron 44 x 26 rise 2.8 must cover its entire plan, got '+hits+
+          '/12 edge samples and span '+span.toArray().map(n=>n.toFixed(1))+
+          '. Build all parts at the reference size once, then use independent X, Y and Z scales on the parent.');
+  }
   if (name==='tower') {
     for(const [y,expected] of [[1,14.2],[53,9.84],[95,12.56]]) {
       const hit=shoot(o,80,y,0,new V(-1,0,0));
