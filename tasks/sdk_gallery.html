@@ -114,6 +114,10 @@ function surface(hit) {
   return Array.isArray(m) ? m[hit.face.materialIndex] : m;
 }
 function verifyRoof(o) {
+  const size=new T.Box3().setFromObject(o).getSize(new V());
+  check(Math.abs(size.z-21)<1.4,
+        'roof: depth must be 21, got '+size.z.toFixed(1)+
+        '. Check rotations first. A right sheet already in X=half width needs 0 and 180 degrees for its two copies, never 90 degrees. Match the fascia rotations.');
   let hits=0, upward=0, tiled=0;
   // Offset samples away from shared seams so edge ties do not skew the counts.
   const nx=21,nz=14;
@@ -136,7 +140,8 @@ function verifyRoof(o) {
   const peak=y(.37,.23), near=y(.37,8.9), middle=y(.37,5.1);
   check(peak>4.5 && peak<7.5 && near>=-.6 && near<2.7 && middle>near && middle<peak-.7,
         'roof: expected a sloping profile rising from the eaves to a 6-unit ridge');
-  check(y(5,.24)>4.4 && y(14,.24)<4.6, 'roof: expected a short horizontal ridge along X');
+  check(y(5,.24)>4.4 && y(14,.24)<4.6,
+        'roof: the horizontal ridge must end at X = ±7.875. Its total length is 15.75. Finials should sit at those ends.');
   check(y(16,8.9)>near+.12,'roof: corners must lift above the central eave');
   // Ridge ornaments should lie on the tiled skin. A detached straight beam
   // above a concave roof passes the old footprint and normal tests.
@@ -196,7 +201,7 @@ function verifyRoof(o) {
     if(hit && Math.abs(hit.point.z-10.5*side)<.55) attached++;
   }
   state.roof.fasciaContacts=attached;
-  check(attached>=49,'roof: visible cracks or missing fascia. Edge trim must wrap the shaped eave including both lifted ends and extend down at least .18. Connected samples '+attached+'/58.');
+  check(attached>=49,'roof: visible cracks or missing fascia. Copy the entire curved eave row for the trim including its Y heights, extend down at least .18. Connected samples '+attached+'/58.');
 }
 
 function verifyScaling(sdk,name){
