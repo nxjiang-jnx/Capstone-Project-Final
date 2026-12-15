@@ -116,6 +116,7 @@ class CodingAgentLoop:
         seen_calls: dict[str, int] = {}
         steps_without_write = 0
         has_written_any = False
+        pending_check = ""
         schemas = self.tools.schemas
 
         while step < self.config.max_steps:
@@ -167,6 +168,11 @@ class CodingAgentLoop:
                     if name in ("write_file", "edit_file") and rc == 0:
                         step_wrote = True
                         has_written_any = True
+                        pending_check = ""
+                    elif name == "inspect_page":
+                        pending_check = truncate_text(out, max_chars=720) if rc or not self.tools.reviewed else ""
+                    elif name in ("write_file", "edit_file") and rc:
+                        pending_check = truncate_text(out, max_chars=720)
                     try:
                         parsed_args = json.loads(raw_args) if isinstance(raw_args, str) else raw_args
                     except Exception:
@@ -198,13 +204,21 @@ class CodingAgentLoop:
                     steps_without_write = 0
                 else:
                     steps_without_write += 1
-                    if not has_written_any and steps_without_write >= 4:
+                    if steps_without_write >= 4:
+                        if not has_written_any:
+                            action = "Implement the requested change now using write_file or edit_file."
+                        elif pending_check:
+                            action = ("Address the latest failure in product/ with edit_file, then inspect_page. "
+                                      "Do not search for more files, tools or tests. Latest feedback:\n" + pending_check)
+                        elif self.tools.reviewed:
+                            action = "If the brief is met, reply briefly without a tool call to run acceptance."
+                        else:
+                            action = "Continue implementation or call inspect_page on the latest changes now."
                         messages.append({
                             "role": "user",
                             "content": (
                                 f"[Harness Progress Gate] You have spent {steps_without_write} consecutive steps "
-                                "inspecting without writing any code. Stop reading/grepping now and IMMEDIATELY call "
-                                "write_file to create the required product/ module, then wire it and call inspect_page."
+                                "without a successful write or browser inspection. " + action
                             ),
                         })
                 continue
@@ -223,6 +237,7 @@ class CodingAgentLoop:
                     result=v.output, exit_code=v.returncode, duration_ms=v.duration_ms, files_changed=[],
                 )
                 if v.returncode != 0:
+                    pending_check = truncate_text(v.output, max_chars=720)
                     messages.append({
                         "role": "user",
                         "content": f"Verification failed (exit={v.returncode}):\n{v.output}\nFix the issues and verify again.",

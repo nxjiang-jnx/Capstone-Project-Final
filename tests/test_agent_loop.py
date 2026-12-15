@@ -65,6 +65,37 @@ class _LoopMockHandler(BaseHTTPRequestHandler):
 
 
 class AgentLoopTest(unittest.TestCase):
+    def test_repeated_reads_after_failed_inspection_keep_the_actual_failure(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            client, registry = Mock(), Mock()
+            registry.schemas = []
+            registry.reviewed = False
+            registry.execute.side_effect = [
+                ("Wrote", 0, ["product/example"], 1),
+                ("roof: eave corners fail the contact probe", 1, [], 6),
+                *(("listing", 0, [], 1) for _ in range(4)),
+            ]
+
+            def turn(i, name):
+                calls = [] if not name else [{"id": str(i), "type": "function", "function": {
+                    "name": name, "arguments": "{}"}}]
+                return LLMResponse(f"chatcmpl-{i}", {"role": "assistant", "content": "", "tool_calls": calls},
+                                   "", "", calls, {"prompt_tokens": 50, "completion_tokens": 10},
+                                   1, 1, 10, "2026-12-15T00:00:00Z", "2026-12-15T00:00:01Z")
+
+            client.chat.side_effect = [turn(i, name) for i, name in enumerate([
+                "write_file", "inspect_page", "read_file", "list_dir", "run_shell", "read_file", None])]
+            tracer = TraceLogger(Path(tmp) / "traces", run_id="stall", module="test", base_url="")
+            CodingAgentLoop(client=client, sandbox=WorkspaceSandbox(tmp), tracer=tracer, tools=registry,
+                            config=RunConfig(max_steps=7, auto_commit=False)).run("build")
+            events = [json.loads(row) for row in tracer.trace_path.read_text().splitlines()]
+            last = [event for event in events if event["type"] == "llm"][-1]
+            snapshot = json.loads((tracer.msgs_dir / Path(last["messages"]).name).read_text())
+            reminder = snapshot["messages"][-1]
+            self.assertEqual(reminder["role"], "user")
+            self.assertIn("edit_file", reminder["content"])
+            self.assertIn("roof: eave corners fail the contact probe", reminder["content"])
+
     def test_cutoff_recovery_keeps_raw_evidence_and_sibling_calls(self):
         with tempfile.TemporaryDirectory() as tmp:
             client = Mock()
