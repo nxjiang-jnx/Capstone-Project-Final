@@ -322,7 +322,11 @@ function audit(sdk) {
         check(shoot(o,0,15,0)?.point.y>1.4 && !shoot(o,-20,.6,0,alongX),
               'bridge: expected elevated central deck and open space underneath');
       }
-    } catch(e) { state.errors.push(name+': '+e.message); }
+    } catch(e) {
+      const frames=String(e.stack || '').split('\n').filter(line=>line.includes('/vendor/arch/'))
+        .slice(0,3).map(line=>line.trim().replace(/https?:\/\/[^/]+\//g,'product/'));
+      state.errors.push([name+': '+e.message,...frames].join('\n'));
+    }
   }
 }
 
