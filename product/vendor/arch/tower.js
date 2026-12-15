@@ -9,9 +9,13 @@ import { glass } from './glass.js';
 const N = 10; // superellipse exponent
 
 function scaleAt(t, waist, crown) {
-  // 1 at base -> waist at t=0.55 -> crown at t=1
-  if (t <= 0.55) return 1 + (waist - 1) * (t / 0.55);
-  return waist + (crown - waist) * ((t - 0.55) / 0.45);
+  // Smooth concave vessel: horizontal tangent at the waist (t=0.55).
+  if (t <= 0.55) {
+    const f = (0.55 - t) / 0.55; // 1 at base -> 0 at waist
+    return waist + (1 - waist) * f * f;
+  }
+  const f = (t - 0.55) / 0.45; // 0 at waist -> 1 at crown
+  return waist + (crown - waist) * f * f;
 }
 
 export function tower(w = 16, d = 13, h = 48, waist = 1, crown = 1, dx = 0, dz = 0, seed = 1) {
@@ -40,26 +44,14 @@ export function tower(w = 16, d = 13, h = 48, waist = 1, crown = 1, dx = 0, dz =
     pos.setXYZ(i, v.x, v.y, v.z);
   }
 
-  // UVs: ~1.7 bays per unit width, ~1 floor per unit height.
-  // Cylinder side UVs: u in [0,1] around, v in [0,1] up.
-  const u0 = uv.array;
+  // UVs: keep CylinderGeometry's stock side UVs exactly as supplied
+  // (u once around the building, v 0..1 base to crown).
   const perim = 2 * (w + d); // approx footprint perimeter
   const bays = Math.round(perim * 1.7);
   const floors = Math.round(h);
-  for (let i = 0; i < uv.count; i++) {
-    const u = u0[i * 2], vv = u0[i * 2 + 1];
-    u0[i * 2] = u * bays;
-    u0[i * 2 + 1] = vv * floors;
-  }
-  uv.needsUpdate = true;
   geo.computeVertexNormals();
 
   const glassMat = glass(bays, floors, seed);
-  glassMat.envMapIntensity = 1.6;
-  glassMat.roughness = 0.18;
-  glassMat.metalness = 0.5;
-  glassMat.transparent = true;
-  glassMat.opacity = 0.92;
   const capMat = new THREE.MeshStandardMaterial({
     color: 0x3a424c, roughness: 0.4, metalness: 0.55, side: THREE.DoubleSide,
   });
