@@ -49,70 +49,56 @@ function lattice(rx, rz, h, count = 64) {
   const queue = (p, q, th) => segs.push({ p, q, th });
 
   const N = SECTION.length;
-  const P = new THREE.Vector3(), Q = new THREE.Vector3();
 
   // ---- Continuous bands: foot -> shoulder -> roof -> oculus lip.
   // Each band is one path through the nine section nodes, eight segments,
   // with a small overlap at every joint. Angle shift is progressive.
-  const T = 24; // strong perimeter trusses
-  const M = 16; // medium paths
-  const F = 24; // fine paths
+  // Three families, each spread evenly around the entire 360 degrees.
+  const T = count; // strong perimeter trusses
+  const M = count; // medium paths
+  const F = count; // fine paths
   const total = T + M + F;
 
-  for (let t = 0; t < total; t++) {
-    const strong = t < T;
-    const medium = t < T + M;
-    const a0 = (t / total) * Math.PI * 2 + (rnd() - 0.5) * 0.03;
-    // Direction: clockwise / anticlockwise sweeps must cross.
-    const dir = (t % 2 === 0 ? 1 : -1) * (strong ? 1 : (t % 3 === 0 ? -1 : 1));
-    // Single factor per path varies the total sweep.
-    const sweep = (strong ? 0.55 : medium ? 0.42 : 0.30) * (0.8 + rnd() * 0.5);
-    const th = strong ? 0.44 : medium ? 0.30 : 0.16;
-    const th2 = strong ? 0.30 : medium ? 0.16 : 0.16;
+  const families = [
+    { n: T, off: 0.0, th: 0.46, lo: 0.5, hi: 1.35 },
+    { n: M, off: 0.10, th: 0.30, lo: 0.28, hi: 1.6 },
+    { n: F, off: 0.21, th: 0.18, lo: 0.18, hi: 1.7 },
+  ];
 
-    const pts = [];
-    for (let i = 0; i < N; i++) {
-      const s = SHIFTS[i] * sweep * dir;
-      pts.push(surfacePoint(rx, rz, h, a0, i, s, new THREE.Vector3()));
-    }
-    for (let i = 0; i < N - 1; i++) {
-      // Alternate chord thickness along the path for woven variety.
-      queue(pts[i], pts[i + 1], i % 2 === 0 ? th : th2);
-    }
-  }
+  for (const fam of families) {
+    for (let t = 0; t < fam.n; t++) {
+      // Evenly spaced start angle within the family, plus a small jitter.
+      const a0 = (t / fam.n) * Math.PI * 2 + fam.off + (rnd() - 0.5) * 0.05;
+      // Mix opposing positive and negative angular directions.
+      const dir = (t % 2 === 0 ? 1 : -1) * (rnd() < 0.25 ? -1 : 1);
+      // One signed random factor per path; absolute value varies widely.
+      const sweep = fam.lo + rnd() * (fam.hi - fam.lo);
+      const th = fam.th;
 
-  // ---- Finer diagonal cross members between neighbouring bands.
-  for (let t = 0; t < total; t += 2) {
-    const a0 = (t / total) * Math.PI * 2;
-    const a1 = ((t + 1) / total) * Math.PI * 2;
-    const dir = t % 4 === 0 ? 1 : -1;
-    const sweep = 0.35 + rnd() * 0.3;
-    for (let i = 0; i < N - 1; i++) {
-      const s0 = SHIFTS[i] * sweep * dir;
-      const s1 = SHIFTS[i + 1] * sweep * dir;
-      surfacePoint(rx, rz, h, a0, i, s0, P);
-      surfacePoint(rx, rz, h, a1, i + 1, s1, Q);
-      queue(P, Q, 0.16);
-      surfacePoint(rx, rz, h, a1, i, s1, P);
-      surfacePoint(rx, rz, h, a0, i + 1, s0, Q);
-      queue(P, Q, 0.16);
+      const pts = [];
+      for (let i = 0; i < N; i++) {
+        const s = SHIFTS[i] * sweep * dir;
+        pts.push(surfacePoint(rx, rz, h, a0, i, s, new THREE.Vector3()));
+      }
+      for (let i = 0; i < N - 1; i++) {
+        // Independent segment endpoints, one thickness along the band.
+        queue(pts[i], pts[i + 1], th);
+      }
     }
   }
 
   // ---- One continuous thin oval following the saddle around the opening.
-  const RIM = 36;
+  const RIM = 80;
   const rimPts = [];
   for (let k = 0; k < RIM; k++) {
     const a = (k / RIM) * Math.PI * 2;
-    const wob = 1 + (rnd() - 0.5) * 0.05;
-    const az = a + (rnd() - 0.5) * 0.08;
-    const c = Math.cos(az), sn = Math.sin(az);
+    const c = Math.cos(a), sn = Math.sin(a);
     const crown = h * (0.65 + 0.35 * c * c);
     rimPts.push(new THREE.Vector3(
-      c * OCOLUS * wob * rx, crown * 0.96, sn * OCOLUS * wob * rz));
+      c * OCOLUS * rx, crown * 0.96, sn * OCOLUS * rz));
   }
   for (let k = 0; k < RIM; k++) {
-    queue(rimPts[k], rimPts[(k + 1) % RIM], 0.16);
+    queue(rimPts[k], rimPts[(k + 1) % RIM], 0.24);
   }
 
   // ---- Build the single InstancedMesh from the actual segment count.
