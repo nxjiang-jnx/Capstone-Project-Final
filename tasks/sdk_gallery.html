@@ -66,6 +66,34 @@ function meshStats(name, root) {
   return faces;
 }
 
+// Voronoi edges of a single inflated cushion layer can meet at a shared end,
+// but cannot slice through one another. Count only proper interior crossings.
+function verifySeams(m) {
+  const edges=m.userData?.seams;
+  if(!Array.isArray(edges)||edges.length<110||edges.length>1000 ||
+      !edges.every(e=>Array.isArray(e) && e.length===4 && e.every(Number.isFinite))) {
+    check(false,'membrane: provide material.userData.seams as normalized [x1,y1,x2,y2] edge pairs for about 81 cushions.');
+    return;
+  }
+  let crosses=0;
+  for(let i=0;i<edges.length;i++) {
+    const [x,y,X,Y]=edges[i], dx=X-x, dy=Y-y;
+    for(let j=0;j<i;j++) {
+      const [u,v,U,V]=edges[j], du=U-u, dv=V-v;
+      const denom=dx*dv-dy*du;
+      if(Math.abs(denom)<1e-8) continue;
+      const a=((u-x)*dv-(v-y)*du)/denom;
+      const b=((u-x)*dy-(v-y)*dx)/denom;
+      if(a>.005 && a<.995 && b>.005 && b<.995) crosses++;
+    }
+  }
+  state.cushions={edges:edges.length,crosses};
+  check(crosses===0,'membrane: found '+crosses+' crossing seams. Adjacent Voronoi cells must share exactly one edge. '+
+    'Use actual neighbor coordinates. Only shift by plus or minus a WHOLE tile when wrapping outside the grid.');
+  check(m.bumpMap?.isTexture || m.normalMap?.isTexture,
+    'membrane: supply a raised-center pillow height texture as bumpMap or normalMap for changing directional highlights.');
+}
+
 function verifyMaterial(name,m) {
   check(m?.isMeshStandardMaterial, name+': expected MeshStandardMaterial');
   check(m?.map?.colorSpace===T.SRGBColorSpace, name+': diffuse map must be sRGB');
@@ -76,6 +104,7 @@ function verifyMaterial(name,m) {
           'glass: use a separate window light mask');
     check(m.roughness>=.1 && m.roughness<=.5, 'glass: expected polished architectural glass');
   }
+  if(name==='membrane') verifySeams(m);
   for (const slot of ['map','emissiveMap']) {
     const canvas=m[slot]?.image;
     if (!canvas?.getContext) { check(false, name+': need generated canvas for '+slot); continue; }
