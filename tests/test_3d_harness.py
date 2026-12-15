@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import json
 import shutil
 import sys
 import tempfile
+import threading
 import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -13,8 +16,51 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from harness.browser_tool import inspect_web_page
+from harness.llm_client import OpenAIStreamClient
 from harness.prompts_3d import BUILDER_3D_SYSTEM_PROMPT
 from harness.sandbox import SandboxError, WorkspaceSandbox
+from harness.tracer import TraceLogger
+from harness.vlm_critic import VLMVisualCritic
+
+
+class _MockVLMHandler(BaseHTTPRequestHandler):
+    saw_image_url = False
+
+    def log_message(self, fmt, *args):
+        pass
+
+    def do_GET(self):
+        if self.path == "/metrics":
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b"vllm:prefix_cache_hits_total 0\nvllm:prefix_cache_queries_total 10\n")
+
+    def do_POST(self):
+        body = self.rfile.read(int(self.headers.get("Content-Length", "0"))).decode("utf-8")
+        payload = json.loads(body)
+        for msg in payload.get("messages", []):
+            content = msg.get("content")
+            if isinstance(content, list):
+                for part in content:
+                    if isinstance(part, dict) and part.get("type") == "image_url":
+                        _MockVLMHandler.saw_image_url = True
+        critique = json.dumps({
+            "passed": True,
+            "score": 9,
+            "summary": "Clean golden landmark silhouette with clear lighting.",
+            "defects": [],
+            "fixes": [],
+        })
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.end_headers()
+        for chunk in (
+            {"id": "chatcmpl-vlm-1", "choices": [{"delta": {"content": critique}}]},
+            {"id": "chatcmpl-vlm-1", "choices": [], "usage": {"prompt_tokens": 520, "completion_tokens": 42}},
+        ):
+            self.wfile.write(f"data: {json.dumps(chunk)}\n\n".encode())
+            self.wfile.flush()
+        self.wfile.write(b"data: [DONE]\n\n")
 
 
 class ThreeDHarnessTest(unittest.TestCase):
@@ -79,6 +125,33 @@ window.__sceneReady = true;
             self.assertAlmostEqual(lm["ground_gap"], 0.0, places=1)
             self.assertGreater(lm["in_frustum_ratio"], 0.5)
             self.assertGreater(res["mean_inter_view_diff"], 1.0)
+
+    def test_vlm_visual_critic_sends_image_url_and_logs_trace(self):
+        from PIL import Image
+
+        _MockVLMHandler.saw_image_url = False
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), _MockVLMHandler)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                shot = Path(tmp) / "shot_overview.png"
+                Image.new("RGB", (640, 360), (40, 90, 160)).save(shot)
+                base_url = f"http://127.0.0.1:{srv.server_port}/v1"
+                client = OpenAIStreamClient(base_url=base_url, model="qwen3.8-27b")
+                tracer = TraceLogger(Path(tmp) / "traces", run_id="vlm-test", module="m1", base_url=base_url)
+                critic = VLMVisualCritic(client, tracer=tracer)
+                res = critic.review([shot], step=3, focus="Check golden roof silhouette")
+                self.assertTrue(res["ok"], res)
+                self.assertTrue(_MockVLMHandler.saw_image_url)
+                self.assertTrue(res["passed"])
+                self.assertEqual(res["score"], 9)
+                self.assertEqual(res["request_id"], "chatcmpl-vlm-1")
+                events = [json.loads(l) for l in tracer.trace_path.read_text(encoding="utf-8").splitlines()]
+                self.assertEqual(events[0]["type"], "vlm_review")
+                self.assertEqual(events[0]["request_id"], "chatcmpl-vlm-1")
+        finally:
+            srv.shutdown()
+            srv.server_close()
 
 
 if __name__ == "__main__":

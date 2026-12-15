@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Architecture SDK · visual audit</title>
+<style>
+  * {box-sizing:border-box}
+  body {margin:0; background:#152430; color:#f4f5f5; font:14px Arial,sans-serif; overflow:hidden}
+  header {height:8vh; padding:0 1.6vw; display:flex; align-items:center; justify-content:space-between}
+  h1 {margin:0; font-size:18px; font-weight:500; letter-spacing: .02em}
+  header span {color:#b2c6ce; font-size:12px; letter-spacing:.15em}
+  canvas {display:block; position:fixed; inset:0; z-index:-1}
+  main {height:92vh; display:grid; grid-template-columns:repeat(3,1fr); grid-template-rows:repeat(2,1fr);
+        padding:0 1.3vw 1.3vw; gap:1.1vw}
+  section {display:flex; flex-direction:column; min-height:0}
+  figure {flex:1; margin:0; min-height:0}
+  footer {font-size:14px; padding:9px 0 0; letter-spacing:.03em}
+  small {font-size:12px; margin-right:10px; color:#e7bf80; font-variant-numeric:tabular-nums}
+</style>
+<script type="importmap">
+{"imports":{"three":"./vendor/three.module.min.js"}}
+</script>
+<header><h1>Architectural studies &nbsp; / &nbsp; 06</h1><span></span></header>
+<main></main>
+<script type="module">
+import * as T from 'three';
+
+// A read-only test fixture. Never load the site's viewer, lights or application code.
+const detail = new URLSearchParams(location.search).get('view') === 'detail';
+const state = {view: detail ? 'detail' : 'gallery', errors: []};
+const check = (ok, reason) => { if (!ok) state.errors.push(reason); };
+const V = T.Vector3;
+const scene = new T.Scene();
+const objects = {};
+Object.assign(window, {__THREE:T, __scene:scene, __landmarks:objects,
+  __app:{getState:()=>state}, __sceneReady:false});
+document.querySelector('header span').textContent = detail ? '02   /   SECONDARY VIEWS' : '01   /   FORM & MATERIAL';
+
+function meshStats(name, root) {
+  let faces=0, meshes=0, bad=0;
+  root.traverse(mesh=>{
+    if (!mesh.isMesh) return;
+    const geo = mesh.geometry, p = geo?.attributes.position;
+    if (!p || !p.count || p.itemSize !== 3) {bad++; return;}
+    for (const a of Object.values(geo.attributes)) {
+      if (!a.array.every(Number.isFinite)) bad++;
+    }
+    if (geo.index && geo.index.array.some(i=>i>=p.count)) bad++;
+    if (mesh.isInstancedMesh && !mesh.instanceMatrix.array.every(Number.isFinite)) bad++;
+    if (!mesh.matrixWorld.elements.every(Number.isFinite)) bad++;
+    const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    if (!materials.every(m=>m?.isMaterial)) bad++;
+    if (mesh.visible && materials.some(m=>m?.visible && m.opacity>0)) {
+      faces+=(geo.index?.count ?? p.count)/3 * (mesh.isInstancedMesh ? mesh.count : 1);
+      meshes++;
+    }
+  });
+  check(meshes>0 && faces>=2 && Number.isInteger(faces), name+': no visible triangles');
+  check(!bad, name+': invalid vertices, transforms, indices or materials ('+bad+')');
+  return faces;
+}
+
+function verifyMaterial(name,m) {
+  check(m?.isMeshStandardMaterial, name+': expected MeshStandardMaterial');
+  check(m?.map?.colorSpace===T.SRGBColorSpace, name+': diffuse map must be sRGB');
+  check(m?.emissiveMap?.isTexture && m.emissiveIntensity>0 && m.emissive?.getHex()!==0,
+        name+': missing or disabled emissive texture');
+  if (name==='glass') {
+    check(m.map!==m.emissiveMap && m.map?.image!==m.emissiveMap?.image,
+          'glass: use a separate window light mask');
+    check(m.roughness>=.1 && m.roughness<=.5, 'glass: expected polished architectural glass');
+  }
+  for (const slot of ['map','emissiveMap']) {
+    const canvas=m[slot]?.image;
+    if (!canvas?.getContext) { check(false, name+': need generated canvas for '+slot); continue; }
+    const w=canvas.width,h=canvas.height;
+    check(w>=256 && h>=256 && (name!=='glass' || slot!=='map' || Math.max(w,h)>=1024),
+          name+': insufficient texture resolution '+w+'x'+h);
+    const bytes=canvas.getContext('2d').getImageData(0,0,w,h).data;
+    let lo=255,hi=0,total=0,blue=0,bright=0;
+    for(let i=0; i<bytes.length; i+=4*31) {
+      const r=bytes[i],g=bytes[i+1],b=bytes[i+2],v=Math.max(r,g,b);
+      lo=Math.min(v,lo); hi=Math.max(v,hi);
+      if(b>r+12 && g>r) blue++;
+      if(v>85) bright++;
+      total++;
+    }
+    check(hi-lo>=5, name+': '+slot+' looks constant');
+    if (name==='membrane' && slot==='map') check(blue/total>.45,'membrane: expected blue-aqua cells');
+    if (name==='glass' && slot==='emissiveMap') {
+      state.litPixelRatio=+(bright/total).toFixed(3);
+      check(bright/total<.43,'glass: too many bright windows, use a sparse light mask');
+    }
+  }
+}
+
+const down=new V(0,-1,0), up=new V(0,1,0), alongX=new V(1,0,0);
+function shoot(o,x,y,z,dir=down) {
+  const ray = new T.Raycaster(new V(x,y,z),dir);
+  return ray.intersectObject(o,true).find(h=>{
+    const m=surface(h);
+    return h.object.visible && m?.visible && m.opacity>0;
+  });
+}
+function surface(hit) {
+  const m=hit?.object.material;
+  return Array.isArray(m) ? m[hit.face.materialIndex] : m;
+}
+function verifyRoof(o) {
+  let hits=0, upward=0, tiled=0;
+  // Offset samples away from shared seams so edge ties do not skew the counts.
+  const nx=21,nz=14;
+  for (let i=0;i<nx;i++) for (let j=0;j<nz;j++) {
+    const hit=shoot(o,34*((i+.43)/nx-.5),20,20*((j+.57)/nz-.5));
+    if (!hit) continue;
+    hits++;
+    const n=hit.face.normal.clone().applyNormalMatrix(new T.Matrix3().getNormalMatrix(hit.object.matrixWorld));
+    if (n.y>0) upward++;
+    if (hit.uv && surface(hit).map?.isTexture) tiled++;
+  }
+  const ratio=n=>+(n/(nx*nz)).toFixed(3);
+  state.roof={coverage:ratio(hits),upward:ratio(upward),textured:ratio(tiled)};
+  check(ratio(hits)>=.99, 'roof: holes or reversed faces, coverage '+ratio(hits));
+  check(ratio(upward)>=.88, 'roof: fix downward normals, upward coverage '+ratio(upward));
+  check(ratio(tiled)>=.72, 'roof: tiles require UVs and a map, mapped coverage '+ratio(tiled));
+  const y=(x,z)=>shoot(o,x,20,z)?.point.y ?? -100;
+  const peak=y(.37,.23), near=y(.37,8.9), middle=y(.37,5.1);
+  check(peak>4.5 && peak<7.5 && near>=-.6 && near<2.7 && middle>near && middle<peak-.7,
+        'roof: expected a sloping profile rising from the eaves to a 6-unit ridge');
+  check(y(5,.24)>4.4 && y(14,.24)<4.6, 'roof: expected a short horizontal ridge along X');
+  check(y(16,8.9)>near+.12,'roof: corners must lift above the central eave');
+}
+
+function verifyTower(o) {
+  // Actual side intersections, not the AABB of a leaning tower.
+  function slice(t) {
+    const hits=[1,-1].map(s=>shoot(o,s*80,t*48,-3*t,new V(-s,0,0)));
+    if (hits.some(h=>!h)) {check(false, 'tower: gap in facade at fraction '+t); return NaN;}
+    const [l,r]=hits.map(h=>h.point.x);
+    check(Math.abs((l+r)/2-6*t)<1, 'tower: incorrect horizontal offset at fraction '+t);
+    return l-r;
+  }
+  const widths=[.025,.55,.975].map(slice);
+  check(Math.abs(widths[0]-16)<1.3 && Math.abs(widths[1]-10.4)<1.4 && Math.abs(widths[2]-14.4)<1.5,
+        'tower: expected base/waist/crown widths 16/10.4/14.4, got '+widths.map(w=>w.toFixed(1)));
+  const top=shoot(o,6,60,-3), bottom=shoot(o,0,-8,0,up);
+  check(top && bottom && !surface(top).map && !surface(bottom).map,
+        'tower: seal both ends with untextured caps');
+  const facade=shoot(o,3,24,55,new V(0,0,-1));
+  check(facade?.uv && surface(facade)?.map?.isTexture, 'tower: facade needs a mapped glass surface');
+}
+
+function audit(sdk) {
+  const names=['roof','tower','lattice','bridge','glass','membrane'];
+  check(Object.keys(sdk).sort().join() === [...names].sort().join(),
+        'public exports must be '+names.join(', '));
+  const make={
+    roof:()=>sdk.roof(35,21,6), tower:()=>sdk.tower(16,13,48,.65,.9,6,-3,7),
+    lattice:()=>sdk.lattice(18,22,16.5), bridge:()=>sdk.bridge(5,15,2.3),
+    glass:()=>sdk.glass(32,72,7), membrane:()=>sdk.membrane()
+  };
+  for (const name of names) {
+    try {
+      const item=make[name]();
+      const sample=name==='glass'||name==='membrane';
+      if (sample) verifyMaterial(name,item);
+      const o=sample ? new T.Mesh(new T.PlaneGeometry(30,19).translate(0,9.5,0),item) : item;
+      if (!o?.isObject3D) throw Error('expected Object3D');
+      objects[name]=o;
+      scene.add(o);
+      o.updateMatrixWorld(true);
+      const tris=meshStats(name,o);
+      if (name==='roof') verifyRoof(o);
+      if (name==='tower') verifyTower(o);
+      if (name==='lattice') {
+        check(tris>=300 && tris<100000,'lattice: check steel band density and budget, got '+tris+' triangles');
+        check(!shoot(o,0,40,0),'lattice: center oculus must be open');
+      }
+      if (name==='bridge') {
+        check(shoot(o,0,15,0)?.point.y>1.4 && !shoot(o,-20,.6,0,alongX),
+              'bridge: expected elevated central deck and open space underneath');
+      }
+    } catch(e) { state.errors.push(name+': '+e.message); }
+  }
+}
+
+function renderGallery() {
+  const r=new T.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true});
+  r.setSize(innerWidth,innerHeight);
+  document.body.append(r.domElement);
+  r.toneMapping=T.ACESFilmicToneMapping;
+  r.toneMappingExposure=1.05;
+  r.setClearColor(0x152430,0);
+  r.clear();
+  r.setScissorTest(true);
+  scene.background=new T.Color(0xdce4e9);
+  const key=new T.DirectionalLight(0xfff1d4,2.2);
+  key.position.set(8,14,9);
+  const rim=new T.DirectionalLight(0xe4f3ff,1.35);
+  rim.position.set(-7,10,-8);
+  scene.add(key,rim,new T.HemisphereLight(0xe3f0ff,0xcbc1ad,1.7));
+  const angles={
+    roof:[[.45,.55,1],[-.27,.22,1]],
+    tower:[[.65,.32,1],[-.75,.86,1]],
+    lattice:[[.85,.6,1],[-.25,1.8,1]],
+    bridge:[[1,.44,.58],[1,.1,-.17]],
+    glass:[[0,0,1],[.6,.25,1]], membrane:[[0,0,1],[-.55,.3,1]]};
+  const titles=['Glazed hip roof','Tapered tower','Stadium lattice','Marble bridge','Curtain wall','ETFE membrane'];
+  for (const [index,name] of Object.keys(angles).entries()) {
+    const tile=document.createElement('section');
+    tile.innerHTML='<figure></figure><footer><small>0'+(index+1)+'</small>'+titles[index]+'</footer>';
+    document.querySelector('main').append(tile);
+    const o=objects[name];
+    if (!o) continue;
+    for (const obj of Object.values(objects)) obj.visible=(obj===o);
+    const {left,bottom,width,height}=tile.firstChild.getBoundingClientRect();
+    const rect=[left,innerHeight-bottom,width,height].map(Math.round);
+    r.setScissor(...rect);
+    r.setViewport(...rect);
+    const camera = new T.OrthographicCamera(-1,1,1,-1,.01,600);
+    const center=new T.Box3().setFromObject(o).getCenter(new V());
+    camera.position.copy(center).addScaledVector(new V(...angles[name][+detail]).normalize(),150);
+    camera.lookAt(center);
+    camera.updateMatrixWorld();
+    // Fit the projected vertices. A world-aligned box overestimates a diagonal arch or saddle.
+    const projected=new T.Box3();
+    const v=new V(), m=new T.Matrix4(), local=new T.Matrix4();
+    o.traverse(mesh=>{
+      if(!mesh.isMesh) return;
+      const p=mesh.geometry.attributes.position;
+      for(let i=0;i<(mesh.isInstancedMesh?mesh.count:1);i++){
+        m.multiplyMatrices(camera.matrixWorldInverse,mesh.matrixWorld);
+        if (mesh.isInstancedMesh) {mesh.getMatrixAt(i,local); m.multiply(local);}
+        for(let j=0;j<p.count;j++) projected.expandByPoint(v.fromBufferAttribute(p,j).applyMatrix4(m));
+      }
+    });
+    const mid=projected.getCenter(new V()), size=projected.getSize(new V());
+    const hh=.55*Math.max(size.y,size.x*height/width), hw=hh*width/height;
+    Object.assign(camera,{left:mid.x-hw,right:mid.x+hw,top:mid.y+hh,bottom:mid.y-hh});
+    camera.updateProjectionMatrix();
+    window.__camera=camera;
+    r.render(scene,camera);
+  }
+  for (const o of Object.values(objects)) o.visible=true;
+  check(!r.getContext().isContextLost() && !r.getContext().getError(), 'WebGL rendering error');
+}
+
+try {
+  audit(await import('./vendor/arch_sdk.js'));
+  renderGallery();
+} catch (e) {
+  state.errors.push(e.message);
+  console.error(e.stack);
+} finally {
+  window.__sceneReady=true;
+}
+</script>
+</html>

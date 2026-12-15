@@ -33,7 +33,7 @@ _IN_PAGE_PROBE_JS = """async () => {
         const step = () => {
             n++;
             const dt = performance.now() - t0;
-            if (dt >= 250 || n >= 40) r({ n, dt });
+            if (dt >= 700 || n >= 60) r({ n, dt });
             else requestAnimationFrame(step);
         };
         requestAnimationFrame(step);
@@ -209,11 +209,14 @@ def inspect_web_page(
     positions: list[float] | None = None,
     views: list[str] | None = None,
     mode: str | None = None,
-    timeout_ms: int = 15000,
-    wait_ready_ms: int = 5000,
+    timeout_ms: int = 25000,
+    wait_ready_ms: int = 12000,
 ) -> dict[str, Any]:
     """Serve product_dir over localhost and run Three.js geometric + visual checks via Playwright."""
-    target = product_dir / entry
+    gallery = entry == "sdk_gallery.html"
+    target = product_dir.parent / "tasks" / entry if gallery else (product_dir / entry).resolve()
+    if not gallery and not target.is_relative_to(product_dir.resolve()):
+        return {"ok": False, "engine": "precheck", "error": "Entry must be inside product/"}
     if not target.is_file():
         return {"ok": False, "engine": "precheck", "error": f"Entry file not found: {entry}"}
 
@@ -274,6 +277,16 @@ def inspect_web_page(
                 browser = p.firefox.launch(headless=True, executable_path="/usr/bin/firefox")
             try:
                 page = browser.new_page(viewport={"width": 1280, "height": 720})
+                origin = f"http://127.0.0.1:{srv.server_port}/"
+                def local_only(route):
+                    url = route.request.url
+                    if gallery and url.partition("?")[0] == origin + entry:
+                        route.fulfill(path=target, content_type="text/html; charset=utf-8")
+                    elif url.startswith((origin, "data:", "blob:")):
+                        route.continue_()
+                    else:
+                        route.abort("blockedbyclient")
+                page.route("**/*", local_only)
                 page.on("console", lambda m: console_errors.append(m.text) if m.type == "error" else None)
                 page.on("pageerror", lambda e: page_errors.append(str(e)))
                 page.on(
@@ -359,7 +372,7 @@ def inspect_web_page(
         if gap is not None and abs(float(gap)) > 2.5:
             warnings.append(f"Landmark '{lm_name}' ground_gap={gap} (floating or sunken away from y=0).")
 
-    ok = len(console_errors) == 0 and len(page_errors) == 0 and len(http_errors) == 0 and has_canvas
+    ok = len(console_errors) == 0 and len(page_errors) == 0 and len(http_errors) == 0 and has_canvas and bool(targets) and all(v["scene_ready"] for v in view_reports.values())
     return {
         "ok": ok,
         "engine": "playwright",

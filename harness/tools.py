@@ -73,14 +73,16 @@ TOOL_SCHEMAS: list[dict[str, Any]] = [
     _schema("edit_file", "Apply an exact SEARCH/REPLACE edit to a file under product/.", {
         "path": {"type": "string"}, "search": {"type": "string"}, "replace": {"type": "string"},
     }, ["path", "search", "replace"]),
-    _schema("run_shell", "Run a shell command inside the sandbox.", {
+    _schema("run_shell", "Read-only inspection commands (ls, pwd, cat, head, tail, wc, grep). Use write_file/edit_file for changes.", {
         "command": {"type": "string"}, "timeout": {"type": "integer"},
     }, ["command"]),
-    _schema("inspect_page", "Inspect product Three.js 3D page via headless WebGL browser at ?p= scroll positions and/or ?view= landmark views; returns geometric (bbox, ground_gap, frustum, triangles, 404/errors) and visual (luma, std, inter-view diff, FPS, screenshots) diagnostics.", {
+    _schema("inspect_page", "Inspect product Three.js 3D page via headless WebGL browser at ?p= scroll positions and/or ?view= landmark views; returns geometric (bbox, ground_gap, frustum, triangles, 404/errors), visual stats, and native VLM screenshot critique.", {
         "entry": {"type": "string"},
         "positions": {"type": "array", "items": {"type": "number"}},
         "views": {"type": "array", "items": {"type": "string"}},
         "mode": {"type": "string"},
+        "vlm_review": {"type": "boolean"},
+        "review_focus": {"type": "string"},
     }, []),
 ]
 
@@ -88,11 +90,23 @@ TOOL_SCHEMAS: list[dict[str, Any]] = [
 class ToolRegistry:
     """Executes fixed-schema coding tools inside WorkspaceSandbox."""
 
-    def __init__(self, sandbox: WorkspaceSandbox, shots_dir: Path | None = None, max_tool_chars: int = 8000) -> None:
+    def __init__(
+        self,
+        sandbox: WorkspaceSandbox,
+        shots_dir: Path | None = None,
+        max_tool_chars: int = 8000,
+        vlm_critic: Any | None = None,
+        auto_vlm_review: bool = False,
+    ) -> None:
         self.sandbox = sandbox
         self.todo = TodoManager()
         self.shots_dir = shots_dir or (sandbox.root_dir / "traces/shots")
         self.max_tool_chars = max_tool_chars
+        self.vlm_critic = vlm_critic
+        self.auto_vlm_review = auto_vlm_review
+        self.current_step = 0
+        self.inspections = 0
+        self.reviewed = False
         self.schemas = TOOL_SCHEMAS
         self._handlers = {
             "todo_write": self._todo_write,
@@ -157,15 +171,36 @@ class ToolRegistry:
         positions: list[float] | None = None,
         views: list[str] | None = None,
         mode: str | None = None,
+        vlm_review: bool | None = None,
+        review_focus: str = "",
     ) -> tuple[str, int]:
+        self.inspections += 1
+        if getattr(self.sandbox, "allow_sdk", False):
+            entry, views, positions = "sdk_gallery.html", ["gallery", "detail"], None
+            review_focus = "Standalone SDK test gallery. Review six sample objects only, no surroundings or building bodies expected. " + review_focus
         res = inspect_web_page(
             self.sandbox.writable_dirs[0],
-            self.shots_dir,
+            self.shots_dir / f"{self.current_step:04d}-{self.inspections:02d}",
             entry=entry,
             positions=positions,
             views=views,
             mode=mode,
         )
+        should_vlm = self.auto_vlm_review if vlm_review is None else bool(vlm_review)
+        if should_vlm and self.vlm_critic is not None and res.get("ok") and res.get("screenshots"):
+            critique = self.vlm_critic.review(
+                res["screenshots"],
+                step=self.current_step,
+                focus=review_focus,
+                geo_summary=res,
+            )
+            self.reviewed = bool(critique.get("ok") and critique.get("passed"))
+            res = {"vlm_review": critique, **res}
+            if critique.get("ok") and not critique.get("passed"):
+                res.setdefault("warnings", []).append(
+                    f"VLM visual critic flagged issues (score={critique.get('score')}/10): "
+                    f"{'; '.join(critique.get('defects') or [critique.get('summary', '')])}"
+                )
         return json.dumps(res, ensure_ascii=False, indent=2), (0 if res.get("ok") else 1)
 
     def execute(self, name: str, raw_args: str | dict[str, Any]) -> tuple[str, int, list[str], int]:
@@ -180,5 +215,7 @@ class ToolRegistry:
         except Exception as exc:
             out, rc = f"Tool error ({type(exc).__name__}): {exc}", 1
         changed = self.sandbox.diff_snapshots(before, self.sandbox.snapshot_files())
+        if changed:
+            self.reviewed = False
         dur_ms = int((real_monotonic() - t0) * 1000)
         return truncate_text(str(out), max_chars=self.max_tool_chars), int(rc), changed, dur_ms

@@ -11,7 +11,8 @@ from harness.git_ops import auto_commit_product
 from harness.llm_client import OpenAIStreamClient
 from harness.sandbox import WorkspaceSandbox
 from harness.tools import ToolRegistry
-from harness.tracer import TraceLogger, real_monotonic
+from harness.tracer import TraceLogger, real_monotonic, now_iso
+from harness.vlm_critic import VLMVisualCritic
 
 DEFAULT_SYSTEM_PROMPT = (
     "You are an autonomous coding agent running in a local sandbox.\n"
@@ -36,6 +37,7 @@ class RunConfig:
     verify_timeout_s: int = 120
     verify_cmd: str | None = None
     auto_commit: bool = True
+    enable_vlm_review: bool = False
 
 
 class CodingAgentLoop:
@@ -55,22 +57,42 @@ class CodingAgentLoop:
         self.sandbox = sandbox
         self.tracer = tracer
         self.config = config
-        self.tools = tools or ToolRegistry(sandbox, shots_dir=tracer.run_dir / "shots")
+        vlm_critic = VLMVisualCritic(client, tracer=tracer) if config.enable_vlm_review else None
+        self.tools = tools or ToolRegistry(
+            sandbox,
+            shots_dir=tracer.run_dir / "shots",
+            vlm_critic=vlm_critic,
+            auto_vlm_review=config.enable_vlm_review,
+        )
         self.system_prompt = system_prompt
 
     def _summarize(self, middle_msgs: list[dict[str, Any]]) -> str:
         snippet = truncate_text(json.dumps(middle_msgs, ensure_ascii=False, default=str), max_chars=6000)
         prompt = f"Summarize key files edited, tool outcomes, and remaining issues concisely:\n{snippet}"
+        messages = [{"role": "user", "content": prompt}]
+        started = now_iso()
         try:
-            resp = self.client.chat([{"role": "user", "content": prompt}], tools=None, max_tokens=512)
+            resp = self.client.chat(messages, tools=None, max_tokens=512)
+            self.tracer.log_llm(step=self.tools.current_step, request_id=resp.request_id,
+                start=resp.start_iso, end=resp.end_iso, messages=messages, tools=None,
+                output=resp.message, usage=resp.usage, ttft_ms=resp.ttft_ms,
+                tpot_ms=resp.tpot_ms, e2e_ms=resp.e2e_ms)
             return resp.content or "Earlier turns compressed."
-        except Exception:
+        except Exception as exc:
+            self.tracer.log_llm(step=self.tools.current_step, request_id="", start=started, end=now_iso(),
+                messages=messages, tools=None, output=None, usage={}, ttft_ms=None, error=str(exc))
             return "Earlier turns compressed."
+
+    def _usage(self) -> tuple[int, int]:
+        # Includes context compression and image reviews on the same endpoint.
+        return tuple(sum(int((r.get("usage") or {}).get(key) or 0) for r in self.tracer.requests)
+                     for key in ("prompt_tokens", "completion_tokens"))
 
     def _finish(
         self, status: str, reason: str, step: int, prompt_toks: int, comp_toks: int, t0: float,
         answer: str = "", git_info: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
+        prompt_toks, comp_toks = self._usage()
         dur_ms = int((real_monotonic() - t0) * 1000)
         svc = self.tracer.log_finish(
             status=status, reason=reason, steps=step, prompt_tokens=prompt_toks,
@@ -99,10 +121,11 @@ class CodingAgentLoop:
         while step < self.config.max_steps:
             if real_monotonic() - t0 >= self.config.max_wall_time_s:
                 return self._finish("failed", "wall_time_exceeded", step, prompt_toks, comp_toks, t0)
-            if prompt_toks + comp_toks >= self.config.max_tokens:
+            if sum(self._usage()) >= self.config.max_tokens:
                 return self._finish("failed", "token_budget_exceeded", step, prompt_toks, comp_toks, t0)
 
             step += 1
+            self.tools.current_step = step
             prev_len = len(messages)
             messages = compact_messages(
                 messages, max_tokens=self.config.context_max_tokens, keep_recent_tools=10, summarizer=self._summarize,
@@ -114,11 +137,12 @@ class CodingAgentLoop:
                 1024,
                 min(self.config.max_output_tokens, self.config.model_max_len - est_prompt - 512),
             )
+            started = now_iso()
             try:
                 resp = self.client.chat(messages, tools=schemas, max_tokens=turn_max_tokens)
             except Exception as exc:
                 self.tracer.log_llm(
-                    step=step, request_id="chatcmpl-error", start="", end="", messages=messages,
+                    step=step, request_id="", start=started, end=now_iso(), messages=messages,
                     tools=schemas, output=None, usage={}, ttft_ms=None, error=str(exc),
                 )
                 return self._finish("failed", f"llm_error: {exc}", step, prompt_toks, comp_toks, t0)
@@ -171,8 +195,13 @@ class CodingAgentLoop:
                         })
                 continue
 
+            if self.config.enable_vlm_review and not self.tools.reviewed:
+                messages.append({"role": "user", "content":
+                    "The latest files need a successful visual review. Fix flagged issues, "
+                    "then call inspect_page with vlm_review=true before finishing."})
+                continue
             if self.config.verify_cmd:
-                v = self.sandbox.run_shell(
+                v = self.sandbox.run_verifier(
                     self.config.verify_cmd, cwd=self.sandbox.root_dir, timeout=self.config.verify_timeout_s,
                 )
                 self.tracer.log_tool(
@@ -190,6 +219,8 @@ class CodingAgentLoop:
                 auto_commit_product(self.sandbox.root_dir, module=self.config.module, run_id=self.tracer.run_id)
                 if self.config.auto_commit else None
             )
+            if git_info and not git_info.get("committed") and git_info.get("reason") != "no_changes":
+                return self._finish("failed", f"git_error: {git_info.get('reason')}", step, prompt_toks, comp_toks, t0)
             return self._finish("completed", "verified_and_done", step, prompt_toks, comp_toks, t0, resp.content, git_info)
 
         return self._finish("failed", "max_steps_exceeded", step, prompt_toks, comp_toks, t0)
