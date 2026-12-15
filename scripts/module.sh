@@ -23,7 +23,14 @@ case "$stage" in
   *) echo 'Unknown stage' >&2; exit 2 ;;
 esac
 mode=3d
-if [[ $stage == 0* ]]; then mode=sdk; fi
+# Full districts take several source files, reviews and interactive checks.
+steps=68
+tokens=1250000
+if [[ $stage == 0* ]]; then
+  mode=sdk
+  steps=42
+  tokens=720000
+fi
 python=${HARNESS_PYTHON:-$HOME/venvs/harness/bin/python}
 if [[ -z ${PLAYWRIGHT_BROWSERS_PATH:-} && -d $HOME/.agy-jnx/.cache/ms-playwright ]]; then
   export PLAYWRIGHT_BROWSERS_PATH=$HOME/.agy-jnx/.cache/ms-playwright
@@ -60,7 +67,7 @@ echo "Run $run at $(git rev-parse HEAD)"
   cd "$ws"
   "$python" -u -m harness --mode "$mode" --vlm-review --module "$module" --run-id "$run" \
     --traces-root "$root/traces" --task-file "tasks/m${stage}_$name.md" --task "${2:-}" \
-    --max-steps 42 --max-time "${MODULE_TIMEOUT:-8400}" --max-tokens 720000 --max-output-tokens 8192 \
+    --max-steps "$steps" --max-time "${MODULE_TIMEOUT:-8400}" --max-tokens "$tokens" --max-output-tokens 8192 \
     --verify-cmd "python3 tasks/verify_m$stage.py" --verify-timeout "${VERIFY_TIMEOUT:-900}"
 ) 2>&1 | tee "$root/traces/$run.log"
 # Keep the exact Harness commit, even if specifications have advanced in main.
