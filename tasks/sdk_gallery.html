@@ -70,9 +70,16 @@ function meshStats(name, root) {
 // but cannot slice through one another. Count only proper interior crossings.
 function verifySeams(m) {
   const edges=m.userData?.seams;
-  if(!Array.isArray(edges)||edges.length<110||edges.length>1000 ||
+  if(!Array.isArray(edges)||edges.length>1000 ||
       !edges.every(e=>Array.isArray(e) && e.length===4 && e.every(Number.isFinite))) {
     check(false,'membrane: provide material.userData.seams as normalized [x1,y1,x2,y2] edge pairs for about 81 cushions.');
+    return;
+  }
+  const coords=[edges.flatMap(e=>[e[0],e[2]]),edges.flatMap(e=>[e[1],e[3]])];
+  const span=coords.map(a=>a.length?Math.max(...a)-Math.min(...a):0);
+  if(edges.length<110 || span.some(n=>n<.91||n>1.5)) {
+    check(false,'membrane: found '+edges.length+' seam edges spanning '+span.map(n=>n.toFixed(3)).join(' by ')+
+      '. Expect 110..1000 normalized edges over the full 1 by 1 panel. Each Voronoi seed polygon must be centered on its own site before clipping. A fixed small rectangle at the origin erases distant cells.');
     return;
   }
   let crosses=0;
@@ -89,7 +96,7 @@ function verifySeams(m) {
   }
   state.cushions={edges:edges.length,crosses};
   check(crosses===0,'membrane: found '+crosses+' crossing seams. Adjacent Voronoi cells must share exactly one edge. '+
-    'Use actual neighbor coordinates. Only shift by plus or minus a WHOLE tile when wrapping outside the grid.');
+    'Clip against all neighbors within two grid steps. Use actual neighbor coordinates. Only shift by plus or minus a WHOLE tile when wrapping outside the grid.');
   check(m.bumpMap?.isTexture || m.normalMap?.isTexture,
     'membrane: supply a raised-center pillow height texture as bumpMap or normalMap for changing directional highlights.');
   check(m.displacementMap?.isTexture && m.displacementScale>=.065 && m.displacementScale<=.28,
