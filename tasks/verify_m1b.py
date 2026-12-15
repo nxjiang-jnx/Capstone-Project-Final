@@ -17,7 +17,8 @@ def inspect_exposure(dusk, night):
     with Image.open(night) as shot:
         w, h = shot.size
         horizon = shot.convert("RGB").crop((0, int(h*.4), w, int(h*.82)))
-        lit = sum(r > 104 and r > b+20 and g > 50 for r,g,b in horizon.getdata())
+        pixels = getattr(horizon, "get_flattened_data", horizon.getdata)
+        lit = sum(r > 104 and r > b+20 and g > 50 for r,g,b in pixels())
         brightness = ImageStat.Stat(horizon.convert("L")).mean[0]
         if lit < 380:
             problems.append(f"Night skyline has only {lit} warm light pixels. Check facade emissiveIntensity, "

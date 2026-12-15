@@ -35,6 +35,7 @@ _STAGE_SUBJECTS = {
     "m1-foundation": "Base city, camera and atmosphere. Three empty plots are reserved for the next stages.",
     "m1b-city-light": "Check light, landscape, streets and building variety. Three reserved plots await landmarks.",
     "m2a-taihe": "Taihe Hall, double eaves and stone terrace. The outer palace and canal follow next.",
+    "m1c-streets": "Distant windows, streets, ridges and sunlight around Taihe Hall. Other clear areas are reserved for future districts.",
     "m2-forbidden-city": "The imperial precinct, including Taihe Hall, gate, bridges and palace silhouette.",
     "m3a-cctv": "CCTV loop, angled legs, overhang and podium. Other CBD towers follow next.",
     "m3-cbd": "The CBD skyline with the broad CCTV opening and the flared crown of CITIC Tower.",

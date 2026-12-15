@@ -16,6 +16,7 @@ case "$stage" in
   0) name=sdk ;;
   1) name=foundation ;;
   1b) name=city_light ;;
+  1c) name=streets ;;
   2a) name=taihe ;;
   2) name=forbidden_city ;;
   3a) name=cctv ;;
