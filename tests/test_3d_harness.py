@@ -103,10 +103,12 @@ document.body.appendChild(renderer.domElement);
 scene.add(new THREE.AmbientLight(0xffffff, 1.0));
 const grp = new THREE.Group();
 const mesh = new THREE.Mesh(new THREE.BoxGeometry(6, 8, 6), new THREE.MeshStandardMaterial({ color: 0xe0a830 }));
+mesh.name = 'taihe_hall';
 mesh.position.y = 4;
 grp.add(mesh);
 scene.add(grp);
 window.__THREE = THREE;
+window.__renderer = renderer;
 window.__scene = scene;
 window.__camera = camera;
 window.__landmarks = { demo_tower: grp };
@@ -120,6 +122,18 @@ window.__sceneReady = true;
             self.assertTrue(res["ok"], res)
             self.assertTrue(res["has_canvas"])
             self.assertIn("demo_tower", res["landmarks"])
+            first = res["views"]["p000"]
+            self.assertEqual(first["webgl"], {"available": True, "lost": False, "error": 0})
+            self.assertEqual(first["performance"]["drawCalls"], 1)
+            self.assertEqual(first["performance"]["renderedFrames"], 0)
+            self.assertEqual(first["fps"], 0)
+            self.assertGreater(first["performance"]["animationFrames"], 0)
+            probe = first["projected"]["taihe_hall"]
+            self.assertEqual(probe["size"], [6, 8, 6])
+            self.assertEqual(probe["inFrame"], 1)
+            self.assertEqual(probe["invalid"], 0)
+            self.assertLess(probe["rect"][0], .5)
+            self.assertGreater(probe["rect"][2], .5)
             lm = res["landmarks"]["demo_tower"]
             self.assertEqual(lm["mesh_count"], 1)
             self.assertAlmostEqual(lm["ground_gap"], 0.0, places=1)

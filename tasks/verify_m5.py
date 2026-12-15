@@ -6,7 +6,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from verify_common import assert_base_health, assert_landmark, finish_verify, run_inspect
+from verify_common import assert_base_health, assert_composition, assert_landmark, finish_verify, run_inspect
+from verify_interactions import verify_interactions
 
 
 def main() -> int:
@@ -25,13 +26,17 @@ def main() -> int:
         errors.append(f"Scroll journey mean_inter_view_diff={diff} < 5.0 (scroll camera transitions too weak).")
 
     # Distinct chapters synced to scroll progress
-    chapters = set()
-    for tag, vr in (res.get("views") or {}).items():
-        st = vr.get("app_state") or {}
-        if st.get("chapter"):
-            chapters.add(str(st["chapter"]))
-    if len(chapters) < 4:
-        errors.append(f"Expected >= 4 distinct active chapters across scroll stops, got: {sorted(chapters)}")
+    expected = {"p000": "overview", "p025": "forbidden_city", "p055": "cbd",
+                "p082": "olympic", "p100": "night"}
+    for tag, chapter in expected.items():
+        vr = res.get("views", {}).get(tag, {})
+        state = vr.get("app_state") or {}
+        if state.get("chapter") != chapter:
+            errors.append(f"{tag}: expected {chapter}, got {state.get('chapter')}")
+        if chapter in ("forbidden_city", "cbd", "olympic"):
+            assert_composition(vr, chapter, errors)
+        if not (vr.get("performance") or {}).get("renderedFrames"):
+            errors.append(f"{tag}: no frame submitted by window.__renderer")
 
     # Verify daylight & night atmosphere modes cleanly
     res_day = run_inspect("m5_day", views=["forbidden_city", "cbd", "olympic"], mode="day")
@@ -50,6 +55,10 @@ def main() -> int:
 
     res["day_screenshots"] = res_day.get("screenshots")
     res["night_screenshots"] = res_night.get("screenshots")
+    if not errors:
+        ui = verify_interactions()
+        errors.extend(ui["errors"])
+        res["screenshots"].extend(ui["screenshots"])
     return finish_verify("m5-scroll-ui", res, errors)
 
 

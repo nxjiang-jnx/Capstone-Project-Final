@@ -26,14 +26,22 @@ class _QuietHandler(SimpleHTTPRequestHandler):
 
 
 _IN_PAGE_PROBE_JS = """async () => {
-    const c = document.querySelector('canvas');
+    const c = [...document.querySelectorAll('canvas')].sort((a,b)=>
+        b.clientWidth*b.clientHeight-a.clientWidth*a.clientHeight)[0];
+    const gl = c?.getContext('webgl2') || c?.getContext('webgl');
+    const renderer = window.__renderer || window.__app?.renderer;
+    const initialFrames = renderer?.info?.render?.frame;
     const frames = await new Promise(r => {
-        let n = 0;
+        let n = 0, prev = null;
+        const costs = [];
         const t0 = performance.now();
         const step = () => {
+            const now = performance.now();
+            if (prev !== null) costs.push(now-prev);
+            prev = now;
             n++;
-            const dt = performance.now() - t0;
-            if (dt >= 700 || n >= 60) r({ n, dt });
+            const dt = now - t0;
+            if ((dt >= 700 && n >= 3) || n >= 90 || dt > 4000) r({ n, dt, costs });
             else requestAnimationFrame(step);
         };
         requestAnimationFrame(step);
@@ -46,6 +54,11 @@ _IN_PAGE_PROBE_JS = """async () => {
     const cam = window.__camera || (window.__app && window.__app.camera) || null;
     const THREE = window.__THREE || window.THREE || null;
     const scene = window.__scene || (window.__app && window.__app.scene) || null;
+    const rendered = renderer?.info?.render;
+    const durations = frames.costs.sort((a,b) => a-b);
+    const quantile = p => durations.length ? +durations[Math.ceil(durations.length*p)-1].toFixed(1) : null;
+    const frameCount = rendered && Number.isFinite(initialFrames) ? rendered.frame-initialFrames : null;
+    const glStatus = { available: !!gl, lost: gl?.isContextLost() ?? false, error: gl?.getError() ?? null };
 
     const roundArr = (arr) => arr.map(v => Math.round(Number(v) * 100) / 100);
     let camInfo = null;
@@ -81,6 +94,7 @@ _IN_PAGE_PROBE_JS = """async () => {
     }
 
     const landmarksReport = {};
+    const projected = {};
     const lmMap = window.__landmarks || (window.__app && window.__app.landmarks) || null;
     if (lmMap && THREE && typeof THREE.Box3 === 'function') {
         if (scene && scene.updateMatrixWorld) scene.updateMatrixWorld(true);
@@ -143,6 +157,42 @@ _IN_PAGE_PROBE_JS = """async () => {
                 lowest_part: lowestPart,
                 in_frustum_ratio: Math.round((visiblePts / totalPts) * 100) / 100,
             };
+            // Named roots permit per-building checks even when the district bounds
+            // span several screens. Project the actual transformed mesh vertices.
+            const heroes = ['taihe_hall','taihe_gate','china_zun','cctv_hq','cwt_a','cwt_b',
+                             'birds_nest','water_cube','olympic_tower'];
+            for (const id of heroes) {
+                const root = obj.getObjectByName(id);
+                if (!root || !cam?.isPerspectiveCamera) continue;
+                const bounds = new THREE.Box3(), screen = new THREE.Box3();
+                const point = new THREE.Vector3(), world = new THREE.Matrix4(), instance = new THREE.Matrix4();
+                const vp = new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);
+                let invalid=0, count=0, inside=0;
+                root.traverseVisible(node=>{
+                    const pos = node.geometry?.attributes?.position;
+                    if (!node.isMesh || !pos || node.material?.visible === false) return;
+                    for(let j=0; j<(node.isInstancedMesh?node.count:1); j++){
+                        world.copy(node.matrixWorld);
+                        if(node.isInstancedMesh){ node.getMatrixAt(j,instance); world.multiply(instance); }
+                        for(let i=0;i<pos.count;i++){
+                            point.fromBufferAttribute(pos,i).applyMatrix4(world);
+                            if(!Number.isFinite(point.x+point.y+point.z)){invalid++; continue;}
+                            bounds.expandByPoint(point);
+                            point.applyMatrix4(vp);
+                            count++;
+                            if(Math.abs(point.z)>1) continue;
+                            if(Math.abs(point.x)<=1 && Math.abs(point.y)<=1) inside++;
+                            screen.expandByPoint(point.set(.5+.5*point.x,.5-.5*point.y,point.z));
+                        }
+                    }
+                });
+                if(!bounds.isEmpty()) projected[id]={
+                    center:roundArr(bounds.getCenter(new THREE.Vector3()).toArray()),
+                    size:roundArr(bounds.getSize(new THREE.Vector3()).toArray()),
+                    rect:screen.isEmpty()?null:roundArr([screen.min.x,screen.min.y,screen.max.x,screen.max.y]),
+                    inFrame:+(inside/count).toFixed(3),invalid
+                };
+            }
         }
     }
 
@@ -150,12 +200,19 @@ _IN_PAGE_PROBE_JS = """async () => {
         hasCanvas: !!c,
         canvasSize: c ? [c.width, c.height] : [0, 0],
         sceneReady: Boolean(window.__sceneReady),
-        fps: Math.round(frames.n * 1000 / Math.max(frames.dt, 1)),
+        webgl: glStatus,
+        fps: +((frameCount ?? frames.n) * 1000 / Math.max(frames.dt, 1)).toFixed(2),
+        performance: {
+            sampledMs: Math.round(frames.dt), renderedFrames: frameCount,
+            animationFrames: frames.n, p50Ms: quantile(.50), p95Ms: quantile(.95),
+            drawCalls: rendered?.calls, triangles: rendered?.triangles, textures: renderer?.info?.memory?.textures
+        },
         camera: camInfo,
         appState: appState,
         totalMeshes,
         totalTriangles,
         landmarks: landmarksReport,
+        projected,
     };
 }"""
 
@@ -209,8 +266,8 @@ def inspect_web_page(
     positions: list[float] | None = None,
     views: list[str] | None = None,
     mode: str | None = None,
-    timeout_ms: int = 25000,
-    wait_ready_ms: int = 12000,
+    timeout_ms: int = 50000,
+    wait_ready_ms: int = 30000,
 ) -> dict[str, Any]:
     """Serve product_dir over localhost and run Three.js geometric + visual checks via Playwright."""
     gallery = entry == "sdk_gallery.html"
@@ -276,7 +333,7 @@ def inspect_web_page(
             except Exception:
                 browser = p.firefox.launch(headless=True, executable_path="/usr/bin/firefox")
             try:
-                page = browser.new_page(viewport={"width": 1280, "height": 720})
+                page = browser.new_page(viewport={"width": 1280, "height": 720}, service_workers="block")
                 origin = f"http://127.0.0.1:{srv.server_port}/"
                 def local_only(route):
                     url = route.request.url
@@ -307,11 +364,15 @@ def inspect_web_page(
                     page.goto(url, wait_until="domcontentloaded", timeout=timeout_ms)
                     try:
                         page.wait_for_function("() => window.__sceneReady === true", timeout=wait_ready_ms)
-                    except Exception:
+                    except Exception as exc:
+                        page_errors.append(f"{tag}: scene readiness failed: {str(exc)[:200]}")
                         page.wait_for_timeout(400)
                     page.wait_for_timeout(250)
 
                     info = page.evaluate(_IN_PAGE_PROBE_JS)
+                    gpu = info.get("webgl", {})
+                    if not gpu.get("available") or gpu.get("lost") or gpu.get("error"):
+                        page_errors.append(f"{tag}: WebGL context failure {gpu}")
                     has_canvas = has_canvas or bool(info.get("hasCanvas"))
                     fps_samples[tag] = float(info.get("fps", 0.0))
                     total_meshes = max(total_meshes, int(info.get("totalMeshes") or 0))
@@ -332,8 +393,11 @@ def inspect_web_page(
                         "query": query,
                         "scene_ready": info.get("sceneReady"),
                         "fps": info.get("fps"),
+                        "webgl": gpu,
+                        "performance": info.get("performance"),
                         "camera": info.get("camera"),
                         "app_state": info.get("appState"),
+                        "projected": info.get("projected"),
                         "visual": vis_stats,
                         "landmarks_in_frustum": {
                             k: v.get("in_frustum_ratio")

@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from verify_common import PRODUCT_DIR, assert_base_health, assert_landmark, finish_verify, run_inspect
+from verify_common import PRODUCT_DIR, assert_base_health, assert_composition, assert_landmark, finish_verify, run_inspect
 
 
 def main() -> int:
@@ -16,6 +16,7 @@ def main() -> int:
 
     res = run_inspect("m3", views=["cbd", "overview"])
     assert_base_health(res, errors)
+    assert_composition(res.get("views", {}).get("view_cbd", {}), "cbd", errors)
     assert_landmark(
         res,
         "cbd",

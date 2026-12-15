@@ -95,7 +95,8 @@ function verifyMaterial(name,m) {
     if (name==='membrane' && slot==='map') check(blue/total>.45,'membrane: expected blue-aqua cells');
     if (name==='glass' && slot==='emissiveMap') {
       state.litPixelRatio=+(bright/total).toFixed(3);
-      check(bright/total<.43,'glass: too many bright windows, use a sparse light mask');
+      check(bright/total<.25,'glass: too many bright windows, use a sparse light mask');
+      check(bright/total>.004,'glass: no visible office lights on the emissive mask');
     }
   }
 }
@@ -135,6 +136,56 @@ function verifyRoof(o) {
         'roof: expected a sloping profile rising from the eaves to a 6-unit ridge');
   check(y(5,.24)>4.4 && y(14,.24)<4.6, 'roof: expected a short horizontal ridge along X');
   check(y(16,8.9)>near+.12,'roof: corners must lift above the central eave');
+  // Ridge ornaments should lie on the tiled skin. A detached straight beam
+  // above a concave roof passes the old footprint and normal tests.
+  let worst=0, location, hips=0;
+  for (const sx of [-1,1]) for (const sz of [-1,1]) {
+    for (let i=2;i<19;i++) {
+      const t=i/20;
+      const x=sx*(7.875+9.625*t), z=sz*10.5*t;
+      const ray = new T.Raycaster(new V(x,20,z),down);
+      const hits=ray.intersectObject(o,true);
+      const tile=hits.find(h=>surface(h).map?.isTexture);
+      if (!tile) continue;
+      const gap=hits[0].point.y-tile.point.y;
+      if (gap>worst){ worst=gap; location=[x,z].map(a=>a.toFixed(2)); }
+      if (i>=5 && i<=15 && tile.point.y>0.08) hips++;
+    }
+  }
+  state.roof.maxHipOffset=+worst.toFixed(2);
+  check(worst<1.35,'roof: detached hip trim, height above tile '+worst.toFixed(2)+' at x,z '+location+
+    '. Sweep the diagonal along the same curved edge as the tiled sides.');
+  check(hips>=32,'roof: diagonal slopes collapse to the eave instead of joining four pitched faces');
+  for (const s of [-1,1]){
+    const sideHeight=y(s*12.6,.4);
+    check(sideHeight>.56 && sideHeight<4.2,'roof: triangular end slope should rise from the short eave');
+  }
+}
+
+function verifyScaling(sdk,name){
+  const inputs={roof:[13.2,9.6,2.5],bridge:[3.7,10,1.25],
+    tower:[14.2,14.2,96,54/78,69/78,0,0,2],lattice:[19.5,22,10.5]};
+  const args=inputs[name];
+  if(!args) return;
+  const o=sdk[name](...args);
+  o.updateMatrixWorld(true);
+  const box=new T.Box3().setFromObject(o);
+  const size=box.getSize(new V());
+  check([size.x,size.y,size.z,box.min.y].every(Number.isFinite),
+        name+': invalid geometry on second size '+args.join(','));
+  const [x,z,h]=args;
+  const factor=name==='lattice'?2:1;
+  check(Math.abs(size.x/(x*factor)-1)<.18 && Math.abs(size.z/(z*factor)-1)<.18,
+        name+': parameters must resize all parts. With '+args.join(',')+' got '+size.toArray().map(v=>v.toFixed(2)));
+  check(Math.abs(box.min.y)<.8 && size.y>=h*.85 && size.y<=h*(name==='bridge'?2.8:1.7),
+        name+': vertical dimensions inconsistent for '+args.join(','));
+  if (name==='tower') {
+    for(const [y,expected] of [[1,14.2],[53,9.84],[95,12.56]]) {
+      const hit=shoot(o,80,y,0,new V(-1,0,0));
+      check(hit && Math.abs(2*hit.point.x-expected)<.85,
+            'tower: vessel section width at y='+y+' must be close to '+expected);
+    }
+  }
 }
 
 function verifyTower(o) {
@@ -176,6 +227,7 @@ function audit(sdk) {
       scene.add(o);
       o.updateMatrixWorld(true);
       const tris=meshStats(name,o);
+      verifyScaling(sdk,name);
       if (name==='roof') verifyRoof(o);
       if (name==='tower') verifyTower(o);
       if (name==='lattice') {

@@ -22,6 +22,15 @@ def main() -> int:
 
     res = run_inspect("m1", positions=[0.0, 0.5, 1.0], views=["overview"])
     assert_base_health(res, errors)
+    for tag, frame in res.get("views", {}).items():
+        state = frame.get("app_state") or {}
+        if not isinstance(state.get("progress"), (float, int)) or not state.get("chapter"):
+            errors.append(f"{tag}: missing progress or chapter")
+        elif tag.startswith("p") and abs(state["progress"] - int(tag[1:])/100) > .005:
+            errors.append(f"{tag}: URL did not snap to the requested progress")
+        perf = frame.get("performance") or {}
+        if not perf.get("renderedFrames") or not perf.get("drawCalls"):
+            errors.append(f"{tag}: no continuous rendering detected via window.__renderer")
     if (res.get("total_meshes") or 0) < 100:
         errors.append(f"Urban stage total_meshes={res.get('total_meshes')} < 100 (needs rich urban context blocks).")
     diff = res.get("mean_inter_view_diff")

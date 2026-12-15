@@ -11,6 +11,11 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from harness.cli import main as cli_main
+from harness.llm_client import LLMResponse
+from harness.loop import CodingAgentLoop, RunConfig
+from harness.sandbox import WorkspaceSandbox
+from harness.tracer import TraceLogger
+from unittest.mock import Mock
 
 
 class _LoopMockHandler(BaseHTTPRequestHandler):
@@ -60,6 +65,34 @@ class _LoopMockHandler(BaseHTTPRequestHandler):
 
 
 class AgentLoopTest(unittest.TestCase):
+    def test_cutoff_recovery_keeps_raw_evidence_and_sibling_calls(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            client = Mock()
+            calls = [
+                {"id": "list1", "type": "function", "function": {"name": "list_dir", "arguments": "{}"}},
+                {"id": "incomplete", "type": "function", "function": {
+                    "name": "write_file", "arguments": '{"path":"product/a","content":"unfinished'}},
+            ]
+            def reply(items, tokens):
+                return LLMResponse(f"chatcmpl-{tokens}", {"role": "assistant", "content": "", "tool_calls": items},
+                                   "", "", items, {"prompt_tokens": 50, "completion_tokens": tokens},
+                                   1, 1, 10, "2026-12-15T00:00:00Z", "2026-12-15T00:00:01Z")
+            client.chat.side_effect = [reply(calls, 1200), reply([], 10)]
+            tracer = TraceLogger(Path(tmp) / "traces", run_id="cutoff", module="test", base_url="")
+            CodingAgentLoop(client=client, sandbox=WorkspaceSandbox(tmp), tracer=tracer,
+                            config=RunConfig(max_output_tokens=1200, max_steps=2, auto_commit=False)).run("build")
+            events = [json.loads(row) for row in tracer.trace_path.read_text().splitlines()]
+            self.assertEqual(events[0]["output"]["tool_calls"], calls)
+            self.assertEqual(events[2]["args"]["raw"], calls[1]["function"]["arguments"])
+            self.assertNotEqual(events[2]["exit_code"], 0)
+            self.assertFalse((Path(tmp) / "product/a").exists())
+            snapshot = json.loads((tracer.msgs_dir / Path(events[3]["messages"]).name).read_text())
+            history = snapshot["messages"]
+            self.assertEqual(history[2]["tool_calls"][0], calls[0])
+            self.assertEqual(history[2]["tool_calls"][1]["function"]["arguments"], "{}")
+            self.assertEqual(history[3]["tool_call_id"], "list1")
+            self.assertIn("1200 tokens", history[4]["content"])
+
     def test_plan_sandbox_repair_verify_and_autocommit(self):
         _LoopMockHandler.turn = 0
         srv = ThreadingHTTPServer(("127.0.0.1", 0), _LoopMockHandler)

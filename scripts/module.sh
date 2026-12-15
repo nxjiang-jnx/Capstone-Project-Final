@@ -48,7 +48,7 @@ echo "Run $run at $(git rev-parse HEAD)"
   "$python" -u -m harness --mode "$mode" --vlm-review --module "$module" --run-id "$run" \
     --traces-root "$root/traces" --task-file "tasks/m${stage}_$name.md" --task "${2:-}" \
     --max-steps 42 --max-time "${MODULE_TIMEOUT:-8400}" --max-tokens 720000 --max-output-tokens 8192 \
-    --verify-cmd "python3 tasks/verify_m$stage.py" --verify-timeout 360
+    --verify-cmd "python3 tasks/verify_m$stage.py" --verify-timeout "${VERIFY_TIMEOUT:-900}"
 ) 2>&1 | tee "$root/traces/$run.log"
 # Keep the exact Harness commit, even if specifications have advanced in main.
 git merge --no-edit "$(git -C "$ws" rev-parse HEAD)"

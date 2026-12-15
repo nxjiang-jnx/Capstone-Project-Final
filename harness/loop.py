@@ -155,6 +155,7 @@ class CodingAgentLoop:
                 messages=messages, tools=schemas, output=resp.message, usage=resp.usage,
                 ttft_ms=resp.ttft_ms, tpot_ms=resp.tpot_ms, e2e_ms=resp.e2e_ms,
             )
+            assistant_pos = len(messages)
             messages.append(resp.message)
 
             if resp.tool_calls:
@@ -180,6 +181,19 @@ class CodingAgentLoop:
                         if seen_calls[sig] >= 2:
                             out = f"{out}\n\n[Harness Guard: You already ran this exact {name} call {seen_calls[sig]} times. Do NOT repeat it — move directly to write_file, edit_file, or inspect_page.]"
                     messages.append({"role": "tool", "tool_call_id": tc.get("id", ""), "content": out})
+                    if (rc and isinstance(parsed_args, dict) and "raw" in parsed_args
+                            and int(resp.usage.get("completion_tokens") or 0) >= turn_max_tokens - 1):
+                        # Keep the full failed call in Trace. Avoid sending a malformed
+                        # tool argument to the API next turn, preserving sibling results.
+                        old = messages[assistant_pos]
+                        messages[assistant_pos] = {**old, "tool_calls": [
+                            {**call, "function": {**call["function"], "arguments": "{}"}}
+                            if call.get("id") == tc.get("id") else call
+                            for call in old["tool_calls"]]}
+                        messages[-1]["content"] = (
+                            f"{name} exceeded {turn_max_tokens} tokens. This write failed. "
+                            "First create a short working version (<1800 tokens), then expand one "
+                            "function at a time via edit_file. Avoid long comments and repetition.")
                 if step_wrote or any((tc.get("function") or {}).get("name") == "inspect_page" for tc in resp.tool_calls):
                     steps_without_write = 0
                 else:

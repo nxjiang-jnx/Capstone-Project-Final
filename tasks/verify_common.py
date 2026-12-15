@@ -46,6 +46,12 @@ def assert_base_health(res: dict[str, Any], errors: list[str]) -> None:
     for tag, vr in (res.get("views") or {}).items():
         if not vr.get("scene_ready"):
             errors.append(f"View '{tag}': window.__sceneReady was not true.")
+        gpu = vr.get("webgl")
+        if gpu and (gpu.get("lost") or gpu.get("error") or not gpu.get("available")):
+            errors.append(f"View '{tag}': WebGL error {gpu}")
+        for name, shape in vr.get("projected", {}).items():
+            if shape.get("invalid"):
+                errors.append(f"{tag}/{name}: non-finite transformed vertices")
         vis = vr.get("visual") or {}
         if vis:
             if vis.get("mean_luma", 99) < 8.0 or vis.get("std_luma", 99) < 4.5:
@@ -53,6 +59,34 @@ def assert_base_health(res: dict[str, Any], errors: list[str]) -> None:
                     f"View '{tag}' looks too dark or flat "
                     f"(mean_luma={vis.get('mean_luma')}, std_luma={vis.get('std_luma')})."
                 )
+
+
+def assert_composition(view: dict[str, Any], chapter: str, errors: list[str]) -> None:
+    """Check the subject in the shot, independently of the district bounding box."""
+    # Minimal projected height and accepted world-space heights. The scale is
+    # deliberately compressed between districts, while keeping local silhouettes.
+    rules = {
+        "forbidden_city": {"taihe_hall": (.32, 19, 29)},
+        "cbd": {"china_zun": (.48, 91, 100), "cctv_hq": (.18, 38, 56),
+                "cwt_a": (.22, 54, 70), "cwt_b": (.18, 47, 63)},
+        "olympic": {"birds_nest": (.12, 8, 17), "water_cube": (.06, 4, 11.5),
+                    "olympic_tower": (.21, 38, 54)},
+    }
+    for name, (min_fraction, lo, hi) in rules[chapter].items():
+        item = view.get("projected", {}).get(name, {})
+        rect = item.get("rect")
+        if not rect:
+            errors.append(f"{chapter}: missing or behind camera, name the building root {name}")
+            continue
+        height = item["size"][1]
+        if not lo <= height <= hi:
+            errors.append(f"{name}: world height {height} outside {lo}..{hi}")
+        left, top, right, bottom = rect
+        if not (.01 <= left < right <= .99 and .06 <= top <= .94 and bottom-top >= min_fraction):
+            errors.append(f"{name}: screen rect {rect}, keep front and crown within shot, "
+                          f"min height {min_fraction}, min top .06, min margin .01")
+        if bottom > 1.03 or item["inFrame"] < .97:
+            errors.append(f"{name}: clipped at {rect}, only {item['inFrame']} of vertices in frame")
 
 
 def assert_landmark(
@@ -99,6 +133,7 @@ def finish_verify(module: str, res: dict[str, Any], errors: list[str]) -> int:
         "total_triangles": res.get("total_triangles"),
         "mean_inter_view_diff": res.get("mean_inter_view_diff"),
         "fps": res.get("fps"),
+        "performance": {tag: v.get("performance") for tag, v in res.get("views", {}).items()},
         "landmarks": res.get("landmarks"),
         "screenshots": res.get("screenshots"),
         "errors": errors,
