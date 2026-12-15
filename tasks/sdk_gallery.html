@@ -253,6 +253,55 @@ function verifyScaling(sdk,name){
 
 // Measure the steel itself on four sides. An axis-aligned bounding box
 // cannot distinguish a saddle roof from a level drum or a crown reversed by 90°.
+function checkConnections(root) {
+  // Measure the axes of the actual steel boxes after instance transforms.
+  // A correctly shaped bound alone also fits a cloud of floating bars.
+  const beams=[], matrix=new T.Matrix4(), local=new T.Matrix4();
+  root.traverse(m=>{
+    if(!m.isInstancedMesh || !m.visible || !m.geometry.isBoxGeometry && m.geometry.type!=='BoxGeometry') return;
+    m.geometry.computeBoundingBox();
+    const half=m.geometry.boundingBox.getSize(new V()).multiplyScalar(.5);
+    const center=m.geometry.boundingBox.getCenter(new V());
+    for(let i=0;i<m.count;i++) {
+      m.getMatrixAt(i,local);
+      matrix.multiplyMatrices(m.matrixWorld,local);
+      const dims=half.toArray().map((scale,j)=>new V().setFromMatrixColumn(matrix,j).multiplyScalar(scale));
+      dims.sort((a,b)=>b.lengthSq()-a.lengthSq());
+      const c=center.clone().applyMatrix4(matrix);
+      const a=c.clone().sub(dims[0]), b=c.clone().add(dims[0]);
+      beams.push({a,b,line:new T.Line3(a,b),r:dims[1].length(),length:2*dims[0].length()});
+    }
+  });
+  if(beams.length<24) return;
+  const unit=beams.filter(b=>Math.abs(b.length-1)<1e-4).length;
+  const pos=new V();
+  let n=0,free=0,isolated=0;
+  const step=Math.max(1,Math.ceil(beams.length/640));
+  for(let i=0;i<beams.length;i+=step) {
+    const beam=beams[i];
+    let ends=0;
+    for(const point of [beam.a,beam.b]) {
+      if (point.y<.4) continue;
+      const connected=beams.some(other=>{
+        if (beam===other) return false;
+        const eps=beam.r+other.r+.13;
+        if (point.x<Math.min(other.a.x,other.b.x)-eps || point.x>Math.max(other.a.x,other.b.x)+eps) return false;
+        other.line.closestPointToPoint(point,true,pos);
+        return pos.distanceToSquared(point)<eps*eps;
+      });
+      if (!connected) ends++;
+    }
+    free+=ends;
+    if(ends===2) isolated++;
+    n++;
+  }
+  state.steel={count:beams.length,unit,sampled:n,freeEnds:free,isolated};
+  check(unit<beams.length*.22,'lattice: '+unit+'/'+beams.length+' steel members are exactly one unit long. '+
+    'Vector3.normalize() changes its source vector. Save each segment length BEFORE normalization, or normalize a clone.');
+  check(isolated<=n*.02 && free<=n*.19,'lattice: '+isolated+' detached bars and '+free+
+    ' loose ends in '+n+' sampled steel members. Join consecutive stations of each continuous curve with the same endpoints.');
+}
+
 function verifySaddle(root,rx,rz,h) {
   const high=[-Infinity,-Infinity,-Infinity,-Infinity];
   const inner=[Infinity,Infinity,Infinity,Infinity];
@@ -406,6 +455,7 @@ function audit(sdk) {
       if (name==='lattice') {
         check(tris>=300 && tris<100000,'lattice: check steel band density and budget, got '+tris+' triangles');
         verifySaddle(o,18,22,16.5);
+        checkConnections(o);
       }
       if (name==='bridge') {
         const crown=shoot(o,.15,15,0), soffit=shoot(o,.15,-10,0,up);
