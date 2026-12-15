@@ -221,6 +221,7 @@ function verifyScaling(sdk,name){
         name+': parameters must resize all parts. With '+args.join(',')+' got '+size.toArray().map(v=>v.toFixed(2)));
   check(Math.abs(box.min.y)<.8 && size.y>=h*.85 && size.y<=h*(name==='bridge'?2.8:1.7),
         name+': vertical dimensions inconsistent for '+args.join(','));
+  if (name==='lattice') verifySaddle(o,x,z,h);
   if (name==='roof') {
     // The lower, much flatter roof of a double-eaved hall is the most
     // important non-uniform use. Scaling solely by rise shrinks its plan.
@@ -248,6 +249,36 @@ function verifyScaling(sdk,name){
             'tower: vessel section width at y='+y+' must be close to '+expected);
     }
   }
+}
+
+// Measure the steel itself on four sides. An axis-aligned bounding box
+// cannot distinguish a saddle roof from a level drum or a crown reversed by 90°.
+function verifySaddle(root,rx,rz,h) {
+  const high=[-Infinity,-Infinity,-Infinity,-Infinity];
+  const inner=[Infinity,Infinity,Infinity,Infinity];
+  const p=new V(), m=new T.Matrix4(), local=new T.Matrix4();
+  root.traverse(mesh=>{
+    if (!mesh.isMesh || !mesh.visible) return;
+    const vertices=mesh.geometry.attributes.position;
+    for(let i=0;i<(mesh.isInstancedMesh?mesh.count:1);i++) {
+      m.copy(mesh.matrixWorld);
+      if(mesh.isInstancedMesh) { mesh.getMatrixAt(i,local); m.multiply(local); }
+      for(let j=0;j<vertices.count;j++) {
+        p.fromBufferAttribute(vertices,j).applyMatrix4(m);
+        const x=p.x/rx, z=p.z/rz, y=p.y/h;
+        const quadrant=Math.abs(x)>Math.abs(z) ? (x>0?0:2) : (z>0?1:3);
+        if (Math.min(Math.abs(x),Math.abs(z))<.2)
+          high[quadrant]=Math.max(high[quadrant],y);
+        if (y>.45) inner[quadrant]=Math.min(inner[quadrant],Math.hypot(x,z));
+      }
+    }
+  });
+  const ratios=a=>a.map(x=>+x.toFixed(2));
+  state['saddle'+h]={peak:ratios(high),opening:ratios(inner)};
+  check(high.every((y,i)=>i%2 ? y>.51 && y<.83 : y>.86 && y<1.18),
+        'lattice: at h='+h+', crown height ratios on +X,+Z,-X,-Z should be 1,.65,1,.65. Found '+ratios(high));
+  check(inner.every(r=>r>.38 && r<.66) && !shoot(root,0,h*2,0),
+        'lattice: steel roof should reach radius .53 on all sides, open at center. Inner radii '+ratios(inner));
 }
 
 function verifyTower(o) {
@@ -321,7 +352,7 @@ function audit(sdk) {
       if (name==='prism') verifyPrism(sdk,o);
       if (name==='lattice') {
         check(tris>=300 && tris<100000,'lattice: check steel band density and budget, got '+tris+' triangles');
-        check(!shoot(o,0,40,0),'lattice: center oculus must be open');
+        verifySaddle(o,18,22,16.5);
       }
       if (name==='bridge') {
         const crown=shoot(o,.15,15,0), soffit=shoot(o,.15,-10,0,up);
