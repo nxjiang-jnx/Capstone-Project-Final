@@ -183,7 +183,9 @@ class ToolRegistry:
                          "and rising eave corners are required. Look for attached curved ridges, seamless "
                          "fascia, tiles draining down each face, and ornaments following the hips. "
                          "Reject straight detached rods, gaps, or warped surface patterns"),
-                "bridge": "A freestanding arched marble footbridge",
+                "bridge": ("A shallow carved marble footbridge. Check for a single continuous walking "
+                           "surface sloping to ground at both ends, a clear arch opening, and two visible "
+                           "rows of posts and railings above the deck. No horizontal plate or barriers"),
                 "glass": "A flat sample of reflective, finely subdivided architectural glazing",
                 "tower": "A sealed leaning glass loft with a deliberate waist and flared crown",
                 "lattice": "An open steel stadium shell with an empty oculus and a saddle rim",

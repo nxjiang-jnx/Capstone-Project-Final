@@ -35,7 +35,8 @@ module=m${stage}-${name//_/-}
 case "$stage" in
   0b) "$python" tasks/verify_m0a.py ;;
   0d) "$python" tasks/verify_m0c.py ;;
-  0)  # Bootstrap the skewed facade study for existing six-part build sequences.
+  0)  "$python" tasks/verify_m0b.py
+      # Bootstrap the skewed facade study for existing six-part build sequences.
       if [[ ! -f product/vendor/arch/prism.js ]]; then bash scripts/module.sh 0g; fi ;;
   1)  "$python" tasks/verify_m0.py ;;
 esac

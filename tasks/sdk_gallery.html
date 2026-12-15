@@ -324,8 +324,33 @@ function audit(sdk) {
         check(!shoot(o,0,40,0),'lattice: center oculus must be open');
       }
       if (name==='bridge') {
-        check(shoot(o,0,15,0)?.point.y>1.4 && !shoot(o,-20,.6,0,alongX),
-              'bridge: expected elevated central deck and open space underneath');
+        const crown=shoot(o,.15,15,0), soffit=shoot(o,.15,-10,0,up);
+        check(crown && Math.abs(crown.point.y-2.3)<.15 &&
+              soffit && Math.abs(soffit.point.y-1.71)<.25 && !shoot(o,-20,.6,0,alongX),
+              'bridge: expected central deck top Y=2.30 and underside Y=1.71, open beneath. Actual top and underside '+
+              [crown,soffit].map(h=>h?.point.y.toFixed(2) ?? 'missing'));
+        let rails=0;
+        for(const side of [-1,1]) for(const z of [-5.25,-1.5,0,1.5,5.25]) {
+          const deck=shoot(o,.15,15,z), rail=shoot(o,side*2.30,15,z);
+          const height=rail && deck ? rail.point.y-deck.point.y : 0;
+          if(height>.65 && height<1.65) rails++;
+        }
+        check(rails>=8,'bridge: only '+rails+'/10 exposed handrail samples. Rails at X=±2.30 must rise .86 above the walking surface.');
+        let uneven=0,prev;
+        for(let i=-29;i<=29;i++) {
+          const z=i*.25, edge=shoot(o,1.38,10,z), center=shoot(o,.12,10,z);
+          if(!edge || !center || Math.abs(edge.point.y-center.point.y)>.15) uneven++;
+          if(center && prev && Math.abs(center.point.y-prev.point.y)>.35) uneven++;
+          prev=center;
+        }
+        check(!uneven,'bridge: '+uneven+' samples show a step or gap. A flat central strip will hover above the arch. '+
+              'Use surface shading for the path or follow the same curve all the way to ground at both ends.');
+        const bounds=new T.Box3().setFromObject(o);
+        const ends=[-1,1].map(s=>shoot(o,.12,10,s*7.45)?.point.y);
+        check(ends.every(h=>Number.isFinite(h) && Math.abs(h)<.2) &&
+              Math.max(Math.abs(bounds.min.z),Math.abs(bounds.max.z))<=7.9,
+              'bridge: landings at z=±7.45 must be close to ground, measured y='+
+              ends.map(h=>h?.toFixed(2) ?? 'missing')+'. Put footings below the deck and inside the total length of 15.');
       }
     } catch(e) {
       const frames=String(e.stack || '').split('\n').filter(line=>line.includes('/vendor/arch/'))
