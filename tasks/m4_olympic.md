@@ -1,36 +1,15 @@
-# Module 4: Beijing Olympic Park Cluster (`m4-olympic`)
+# M4 · Olympic Green
 
-## Objective
-Programmatically reconstruct the **Beijing Olympic Park (`奥林匹克公园地标群` — 鸟巢 + 水立方 + 奥林匹克塔 + 龙形水系)** in `product/js/landmarks/olympic.js` and wire it into `product/js/main.js`.
+Complete the third district with airy steel, a warm stadium bowl, luminous translucent ETFE cushions, lake reflections and a ceremonial plaza. Start todo_write, inspect registration in product/js/main.js and the public membrane seam format. Use product/js/landmarks/olympic.js plus compact separate modules. Register the root named olympic in the scene and window.__landmarks.olympic and its update callback. Use 'arch_sdk' lattice and membrane. Preserve existing districts. One file per turn.
 
-Before editing:
-1. Call `todo_write` with your L0–L4 architectural plan for Olympic Park.
-2. Read `tasks/specs/beijing_landmarks.json` (`olympic` section), `tasks/guide_3d.md`, `product/js/geo_kit.js`, and `product/js/main.js`.
+## Low, broad, unmistakable silhouettes
 
-## Architectural Requirements (Dramatic Sculptural Geometry & Iconic Red/Cyan Contrast!)
-Create `product/js/landmarks/olympic.js` exporting `buildOlympicPark(spec, geoKit)` returning `{ group, update }` (or a `THREE.Group` with `group.userData.update`), named `"olympic"`, centered around `(-80, 0, -56)`, resting cleanly on `y = 0` (`|ground_gap| <= 1.5`), max height `>= 42`:
+* **birds_nest** at (-64,0,-48). [The real stadium](https://www.beijing.gov.cn/renwen/rwzyd/qxdw/shaozhcqychy/gjtyc/202309/t20230921_3263702.html) is 333 m north–south, 296 m east–west, rising 69 m. Use a gently sloping stone podium with illuminated portals, raised paths, ramps and stair landings. Set the verified lattice over it with rx=19.5, rz=22, h=10.5, around 72 sweeping bands, high in the east and west. An open saddle crown of irregular brushed steel flat beams over the bowl. Anchor all legs. Leave the central roof opening clear. An additional delicate silver rim at the oculus must follow the actual saddle, no horizontal hoop floating above the web. Ivory-silver by day and dramatically lit at night.
+* A detailed recessed bronze and deep crimson stadium interior beneath the open steel. Form it as stepped elliptical seating rings with aisle stripes rising to just below the woven lattice on each side. Deep warm orange highlights show through the steel gaps at dusk and night. A genuine open green pitch, subtle mowing stripes and white markings, oval red track with thin lane markings. Cool-white perimeter floodlights along the upper bowl. No solid red cylinder, flat lid or red dominating the silver steel in daylight.
+* **water_cube** at (-105,0,-51). [The aquatics venue](https://www.bjtzb.gov.cn/wwwroot/sdtyzx/publish/article/55/12764.shtml) spans 177 m square at 30 m high. Use a low 25 × 4.6 × 25 luminous ETFE volume standing just above the shallow reflective pool. The real roof displays a full field of translucent cushions. Preserve the scale of the bubbles on all four sides by mapping a vertical slice of that pattern with correct physical aspect. Use the verified material with blue shadows, a thin raised seam network fitted to the polygon edges, mild specular highlights. Slim glazed entry slot, white sill and steps. Gentle shimmer and blue reflections on the podium at night, no harsh flashing.
+* **olympic_tower** near (-84,0,-86). Five slender tapered metallic shafts branching like trees, crowned by separate saucer-like glass observation decks at varying heights around 37.5, 40, 43, 46 and 50. Each has a flared inverted conical underside of fine radial struts, a dark glazed observation band and narrow ivory-gold light rings. A subtle rooftop mast and small interlocking rings on the tallest deck. Keep their silhouettes visibly staggered. Rounded stone base and radial paving.
 
-1. **Hero 1 — National Stadium / Bird's Nest (`国家体育场·鸟巢`)** at `(-64, 0, -48)`:
-   - **Elliptical Saddle-Shaped Stadium Silhouette**: footprint `radiusX ≈ 18`, `radiusZ ≈ 22`, with the unmistakable **saddle roofline**: rising gracefully to `peak_height ≈ 16.5` on the East/West sides (`cos(2θ)` saddle curve!) and dipping smoothly to `valley_height ≈ 10.5` on the North/South ends!
-   - **Glowing Crimson Inner Bowl**: tiered recessed oval inner bowl in rich glowing imperial red (`#c92727` with warm amber/red emissive glow shining through the steel nest!), with a dark-green illuminated oval stadium pitch & white track oval recessed inside, plus an inner warm `PointLight`!
-   - **Interwoven Steel Lattice Exoskeleton (`编织钢结构`)**:
-     - Generate **32+ sweeping curved metallic steel ribs** (`THREE.TubeGeometry` along `CatmullRomCurve3` arcs) spiraling clockwise AND counter-clockwise along the elliptical saddle surface, crisscrossing dramatically like woven twigs!
-     - Add a bold sculpted metallic silver-titanium (`#b8c3ce`, `metalness: 0.75, roughness: 0.3`) **saddle-curved elliptical roof rim ring** crowning the open oval oculus, plus outer slanted structural portal columns anchoring cleanly to the stone podium at `y = 0`.
-2. **Hero 2 — National Aquatics Center / Water Cube (`国家游泳中心·水立方`)** at `(-104, 0, -50)`:
-   - Raised dark reflective water moat podium (`30 × 0.8 × 30` at `y = 0`).
-   - Crisp `25 × 10.5 × 25` crystalline translucent rectangular volume resting on the podium:
-     - Wrapped in `createWaterCubeTexture()` (high-contrast glowing cyan-cobalt-white **Voronoi ETFE cellular bubble membrane** on both `map` and `emissiveMap`!)
-     - Overlaid with subtle **3D raised metallic/translucent geometric cell-frame struts** on all 4 facades and roof so close-up shots show crisp structural depth!
-     - Soft glowing aqua inner core + gentle pulsing/shimmering cyan luminescence in `update(elapsed)`!
-3. **Hero 3 — Beijing Olympic Tower (`北京奥林匹克塔`)** at `(-84, 0, -86)`, height `~50`:
-   - Sculpted circular stone plaza base at `y = 0`.
-   - **5 slender ascending metallic fluted shafts** arranged in an organic cluster, crowned with **5 staggered glowing circular observation discs** at heights `[30, 35, 40, 45, 50]` with thin cyan/gold glowing perimeter light rings and a crowning rooftop Olympic spire!
-4. **Dragon-Shaped Water Channel (`龙形水系`) & Olympic Ceremonial Axis**:
-   - Winding dark reflective water basin running along the park edge (`x ≈ -44` / `z ≈ -20..-88`) spanned by minimalist illuminated pedestrian bridges.
-   - Ceremonial stone plaza connecting Bird's Nest and Water Cube, lined with rhythmic glowing vertical light pylons (the iconic Olympic Park light columns).
+## Park and lake
 
-## Integration & Verification
-1. Import and register `window.__landmarks.olympic = olympicGroup` in `product/js/main.js`, and invoke `olympic.update(elapsed)` inside the render loop.
-2. Call `inspect_page` with `views: ["olympic", "overview"]` and confirm:
-   - Zero console/page/HTTP errors;
-   - `landmarks.olympic` has rich geometry (`mesh_count >= 40`, `triangle_count >= 6000`), `|ground_gap| <= 1.5`, size matching spec (`width >= 65, height >= 38, depth >= 60`), and high `in_frustum_ratio` in `olympic` view!
+* Use stone-paved promenades, the row of illuminated totem columns along the axis between the venues, treelines, low mass planting and individually textured landscaping. A winding dragon-shaped lake runs just east of the stadium, near x=-39, z=-95..-16. Keep it from intersecting the stadium. Include sinuous embankments, one or two illuminated footbridges and calm blue-black water with fine specular ripples, warm and blue light reflections. Broader setting x -130..-30, z -103..-13. Ground y=0, no visible square around the entire parcel.
+* Use batched geometry, limited local light sources, realistic contact shadows and harmonious color. Update the illumination with the global atmosphere. Inspect positions [.82,.775] and [.82,.88] in day and night. Correct occlusions, clipped crowns, saturated surfaces and frame-time regressions. Then finish briefly.

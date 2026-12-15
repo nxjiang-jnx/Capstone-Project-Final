@@ -1,36 +1,20 @@
-# Module 3: Beijing CBD Skyline Cluster (`m3-cbd`)
+# M3 · The Guomao skyline
 
-## Objective
-Programmatically reconstruct the **Beijing CBD Skyline (`国贸 CBD 天际线建筑群`)** in `product/js/landmarks/cbd.js` and wire it into `product/js/main.js`.
+Complete the existing district in product/js/landmarks/cbd.js using separate small modules. Start todo_write, read its existing registration and the relevant main.js hooks. Keep the verified CCTV loop intact. Give each hero a real named parent group. Use 'arch_sdk' tower and glass, never individual textured boxes for hero towers. All dimensions below are design units. Keep the urban setting calm and the towers architectural, with the tonal variety of real low-iron glass.
 
-Before editing:
-1. Call `todo_write` with your L0–L4 architectural plan for the CBD Skyline.
-2. Read `tasks/specs/beijing_landmarks.json` (`cbd` section), `tasks/guide_3d.md`, `product/js/geo_kit.js`, and `product/js/main.js`.
+## Capital towers
 
-## Architectural Requirements (Iconic Modernist Silhouettes & Glowing Curtain Walls!)
-Create `product/js/landmarks/cbd.js` exporting `buildCBD(spec, geoKit)` returning `{ group, update }` (or a `THREE.Group` with `group.userData.update = (elapsed) => ...`), named `"cbd"`, centered around `(88, 0, -18)`, resting cleanly on `y = 0` (`|ground_gap| <= 1.5`), max height `>= 88`:
+* **china_zun** at (86,0,-24). The [CITIC Tower designer's dimensions](https://www.kpf.com/news/citic-tower-becomes-beijings-tallest-building) are 528 m high, with a rounded square plan changing from 78 m at street level to 54 m at the waist to 69 m at the crown. Preserve that slenderness in the full 96-unit loft. Base 14.2 wide and deep, waist factor .692 at y about 53, crown factor .885. The upper outline flares towards the sky. The concave curve must be obvious from base to crown. One continuous smooth, reflective, soft silver-blue surface with delicate vertical fins grouped at the edges. Choose slim corner highlights, never wide gold pipes or an added black exoskeleton. Fit trim to the actual geometry and do not hide the waist. Sculpt a stylish flared foot and a darker recessed entrance under the canopy with fine vertical steel supports.
+* The uppermost floors form a translucent crown. Add a softly illuminated cavity of closely spaced vertical silver blades and narrow warm white edge glints, flush with the widening glass sides, a slim chamfered parapet and two tiny red aviation beacons. Matte recessed top, no windows pasted on the roof, no large mechanical blocks or spire. Readable sky reflection. Avoid luminous yellow slabs.
+* **cwt_a** centered at (108,0,-6), width 12.5, height 62. International Trade Tower III A, a taut crystalline blue-grey glass shaft tapering in upper setbacks to a narrow bright stepped crown. Layered fins and shadow gaps, silver pinstripes and champagne details. **cwt_b** at (120,0,-33), width 12, height 56, with a complementary gently bowed glass curtain, vertical ribs and a glowing rooftop screen inspired by [SOM's design](https://www.som.com/projects/china-world-trade-center-3b/). Keep articulation restrained and distinguish the two.
+* Six to eight additional smaller office buildings of different proportions toward the sides and back of the plot. Use real podiums, setbacks, crowns, penthouses, roof details and muted window glazing. Vary the texture seeds. Avoid interference with CCTV and China Zun. No high-rise in the foreground or across the deliberate view corridors from camera (67,24,41) toward CCTV, (103,33,107) toward this skyline or (76,69,45) toward the crown. Wider context plots should feel occupied with planted squares, paving, entry drives and tree lines.
 
-1. **Hero 1 — CITIC Tower / China Zun (`中国尊`)** at `(86, 0, -24)`, height `~96`:
-   - **Unmistakable Hourglass / Ancient-Zun Silhouette**: construct using a smooth multi-tier lofted / custom `BufferGeometry` (or 16+ seamlessly stacked rounded-square beveled slices with smoothly varying radius: wide base `width 19` at `y = 0` → gracefully tapering concave waist `width 13` around `y = 54` → flaring outward to `width 17.5` at `y = 92..96`).
-   - Apply `createCurtainWallTexture()` (with warm amber & cool cyan emissive office lights!) onto the faceted glass facade.
-   - Add **sculpted champagne-gold vertical & diagonal structural fin ribs** following the hourglass curvature along the 4 chamfered corners and main facades.
-   - Top with a **recessed glowing golden sky-lobby crown lantern** (`y = 88..96`) with warm emissive glow, terraced crown fins, and twin red aviation warning beacons!
-2. **Hero 2 — CCTV Headquarters (`央视总部大楼`)** at `(62, 0, -34)`, height `~54`:
-   - **Iconic Twin Leaning Towers + Cantilevered L-Shaped Sky Overhang (`悬挑连廊`)**:
-     - Elevated sleek dark-stone & glass podium base (`28 × 4 × 24`) resting on `y = 0`.
-     - **Tower A (West-South leg)** and **Tower B (East-North leg)**: two thick architectural towers rising from `y = 3` to `y = 52`, visibly leaning inward toward each other at ~`6°–8°` along two axes (construct via sheared/tilted `Matrix4` or explicit angled prism geometry so base sits flush and top aligns cleanly!).
-     - **Dramatic Cantilevered L-Shaped Overhang (`y = 40..53`)**: a bold horizontal-L structural sky-bridge connecting the tops of both leaning towers and cantilevering dramatically outward over empty air (`~14` units overhang!) with a glowing underside glass soffit!
-     - Wrap the towers and overhang in a crisp **diagonal dark-steel diagrid exoskeleton** + illuminated cool-blue & warm-gold glass window texture!
-3. **Hero 3 — China World Towers A & B (`国贸三期`)**:
-   - **Tower A** at `(108, 0, -6)` (height `~68`, `14 × 14`): sleek tapered crystalline skyscraper with setback terrace shoulders, vertical silver-blue facade fins, illuminated curtain-wall texture, and glowing crown spire fins.
-   - **Tower B** at `(116, 0, -28)` (height `~58`, `12.5 × 12.5`): complementary stepped modernist glass tower with luminous rooftop frame.
-4. **CBD Context Skyline & Glowing Traffic Overpass (`国贸配楼与长安街流光`)**:
-   - 6–8 varied contextual glass mid-rise skyscrapers (`heights 24..46`) arranged around `(88, -18)` (avoiding overlap with the 3 hero towers) with lit curtain-wall windows and rooftop mechanical penthouses/beacons.
-   - Elevated curved East 3rd Ring / Guomao overpass ribbons (`y ≈ 2.2`) with glowing golden & crimson **animated traffic light streaks** updated smoothly in `update(elapsed)`!
-   - 2–3 architectural accent lights illuminating China Zun's crown and CCTV's cantilevered overhang.
+## Night traffic
 
-## Integration & Verification
-1. Import and register `window.__landmarks.cbd = cbdGroup` in `product/js/main.js`, and invoke `cbd.update(elapsed)` inside the render loop.
-2. Call `inspect_page` with `views: ["cbd", "overview"]` and confirm:
-   - Zero console/page/HTTP errors;
-   - `landmarks.cbd` has rich geometry (`mesh_count >= 35`, `triangle_count >= 5000`), `|ground_gap| <= 1.5`, height `>= 78`, and high `in_frustum_ratio` in `cbd` view!
+Two sweeping slender vehicular interchange ramps at the intersection of Chang'an Avenue (z=12) and East Third Ring. Raised realistic bridge decks with dark asphalt, lane dash lines, parapets, streetlights and regular supports that reach earth. Curved parallel paths should obey lane spacing. Animate little paired moving pearl headlamps, red tail lamps and restrained tapering trails flowing along the roads with elapsed time and opposite directions. More visible at night. Avoid a wall of floating neon. Keep podiums and roads separated.
+
+## Rendering checks
+
+The whole group remains centered near (88,0,-18), base 0, material response changes with day/dusk/night. Use batches for struts, lamps and small repeated shapes. Never hundreds of point lights. Minimize texture allocations. All fronts must show real geometry.
+
+One file per turn. Inspect [.55,.48], and [.55,.615] by day and by night. At .55 the entire 528 m tower and all other hero crowns fit with sky above and street below. The CCTV opening must remain clear at both .48 and .55. At .615 show a more intimate upper skyline. Correct any clipping, occlusion and garish glass, finish briefly.

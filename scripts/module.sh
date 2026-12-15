@@ -13,7 +13,9 @@ case "$stage" in
   0f) name=membrane ;;
   0) name=sdk ;;
   1) name=foundation ;;
+  2a) name=taihe ;;
   2) name=forbidden_city ;;
+  3a) name=cctv ;;
   3) name=cbd ;;
   4) name=olympic ;;
   5) name=scroll_ui ;;
@@ -27,6 +29,13 @@ if [[ -z ${PLAYWRIGHT_BROWSERS_PATH:-} && -d $HOME/.agy-jnx/.cache/ms-playwright
 fi
 module=m${stage}-${name//_/-}
 [[ -f "tasks/m${stage}_$name.md" && -f "tasks/verify_m$stage.py" ]] || { echo 'Missing specification or verifier' >&2; exit 1; }
+# A long-running study may have started before the latest geometry probes.
+# Check its committed result against the current brief before the next study.
+case "$stage" in
+  0b) "$python" tasks/verify_m0a.py ;;
+  0d) "$python" tasks/verify_m0c.py ;;
+  1)  "$python" tasks/verify_m0.py ;;
+esac
 if [[ -z ${HARNESS_SERVER_PID:-} ]]; then
   for pidfile in traces/service-*/pid; do
     [[ -f $pidfile ]] || continue

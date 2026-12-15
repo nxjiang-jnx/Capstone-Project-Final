@@ -1,38 +1,20 @@
-# Module 2: Forbidden City Imperial Axis Cluster (`m2-forbiddencity`)
+# M2 · The Forbidden City precinct
 
-## Objective
-Programmatically reconstruct the **Forbidden City Imperial Axis (`故宫太和殿中轴建筑群`)** in `product/js/landmarks/forbidden_city.js` and wire it into `product/js/main.js`.
+Complete the imperial architecture seen along the approach to the throne hall. The principal hall is already built. Start todo_write, inspect product/js/landmarks/forbidden_city.js and list surrounding modules. Keep the verified Taihe Hall intact, preserve its world placement. Add the remaining work as separate small ES modules under product/js/landmarks. Use exact edit_file patches to integrate. One file at a time. Absolute coordinates below, north towards -Z. District root forbidden_city remains at ground y=0.
 
-Before editing:
-1. Call `todo_write` with your L0–L4 architectural plan for Forbidden City.
-2. Read `tasks/specs/beijing_landmarks.json` (`forbidden_city` section), `tasks/guide_3d.md`, `product/js/geo_kit.js`, and `product/js/main.js`.
+## The outer court
 
-## Architectural Requirements (No Crude Boxes — Sculpted Imperial Details!)
-Create `product/js/landmarks/forbidden_city.js` exporting `buildForbiddenCity(spec, geoKit)` which returns a `THREE.Group` named `"forbidden_city"` whose lowest point rests cleanly on `y = 0` (`|ground_gap| <= 1.2`) and spans roughly `x ∈ [-52, 52]`, `z ∈ [24, 120]`, peak `y ≈ 26.5`:
+* Pavement extends from x -48..48, z 28..114. A quiet shaded field of individually laid weathered grey stone pavers, subtle variation, seams and pale stone central imperial way with lateral borders. A reference for proportions is the [Palace Museum record](https://www.dpm.org.cn/explore/building/236465.html) for the 11 by 5 bay hall with three raised terraces. Keep the ceremonial square in front of it open and grand.
+* North of the main platform, add smaller red and ochre court halls with painted cornices and golden peaked roofs. To the sides, the facing pavilions 弘义阁 and 体仁阁 at x=±36, z=72. Graceful white stone stair foundations, rich dark real colonnade recesses, repeated red posts and fine decorated panel textures. Raised belts of teal-gold bracket work beneath the roofs. Reuse verified roof(w,d,h) from 'arch_sdk'. No isolated red cubes.
+* Tall enclosing vermilion walls and shaded colonnaded galleries, subdued weathering near foot, grey brick battered stone foundations and slim gold tile caps. Wall lines x=±48 and z=28,114. Interrupt at central southern gate and four bastions. Four intricate double-eaved corner towers, cross wings, delicate golden finials, stone bases at all four wall corners. Keep the southern entry low and its opening wide so five bridges are visible. Deep green cypress clusters around the edges and beyond the walls, not in the central plaza.
 
-1. **Courtyard Base & Palace Enclosure (`L0/L1`)**:
-   - Raised imperial stone courtyard paving (`#7d7569` marble/stone texture) centered at `(0, 0, 72)` with subtle warm ceremonial axis stone runner leading north–south along `x = 0`.
-   - Crimson perimeter palace walls (`#9e1f1c`, height `~5.8`) along `x = ±48`, `z = 28` (north), `z = 114` (south with grand central Meridian/Taihe ceremonial opening), topped with glazed golden coping tiles.
-   - **4 Corner Watchtowers (`角楼`)** at `(±48, 0, 28)` and `(±48, 0, 114)`: stone bastion bases topped with intricate cross-ridged double-eave golden pavilions.
-   - **2 Flanking Ceremonial Pavilions (`弘义阁` & `体仁阁`)** at `(±34, 0, 72)` with elevated white stone plinths, vermilion colonnades, and curved golden hip roofs.
-2. **Golden Water River & 5 Marble Bridges (`内金水河与内金水桥`)** around `z = 106`:
-   - Gracefully curved reflective dark-jade canal (`#163242`, low roughness / metallic water sheen) flanked by carved white marble embankments.
-   - **5 arched white-marble bridges** spanning the canal (central widest imperial bridge + two pairs of side bridges) with white marble arched spans and rhythmic balustrade posts.
-3. **Gate of Supreme Harmony (`太和门`)** at `(0, 0, 95)`:
-   - White marble terrace base + 3 front staircases, vermilion colonnade pavilion (`width ~28`), and sweeping double-eave golden roof (`peak y ≈ 14`).
-4. **Hero Centerpiece — Hall of Supreme Harmony (`太和殿`)** at `(0, 0, 60)`:
-   - **Three-Tier White Marble Sumeru Terrace (`三层汉白玉须弥座`)**: stepped tiers (`46×30×2.6`, `40×25×2.4`, `34×20×2.2`, total terrace top `y = 7.2`), each rimmed with **white marble balustrade rails and rhythmic vertical `望柱` posts** (use `InstancedMesh` for crisp high-count posts!).
-   - **Triple Imperial Staircase & Carved Dragon Ramp (`丹陛`)** ascending the south face of all 3 tiers (`x = 0`, central gilded marble relief slab flanked by twin stairs).
-   - **Grand Vermilion Hall (`y = 7.2` to `15.8`)**: 11-bay front × 5-bay side vermilion round columns (`朱红大柱`), recessed deep crimson walls with gilded lattice window/door panels (`金漆隔扇`), and a rich teal-blue & gold painted **Dougong (`斗拱`) bracket frieze** beneath the eaves.
-   - **Iconic Double-Eave Curved Hip Roof (`重檐庑殿顶`, `y = 15.6` to `26.5`)**:
-     - Lower sweeping curved hip roof (`width ~36, depth ~22`) with concave slopes and flared upturned corner eaves (`飞檐翘角`), textured with `createRoofTileTexture()`.
-     - Recessed crimson/teal clerestory band between lower and upper roofs.
-     - Upper monumental curved hip roof (`width ~28, depth ~15`) crowned with a sculptural golden main ridge (`正脊`), diagonal hip ridges (`垂脊`), and curved dragon-owl finials (`鸱吻`) at both ridge ends!
-   - **Architectural Lighting**: 2–3 warm golden `PointLight`s gently illuminating the Taihe Hall facade, marble terrace, and golden roof eaves (especially dramatic at dusk/night!).
+## Inner Golden Water
 
-## Integration & Verification
-1. Import and add `forbiddenCityGroup` in `product/js/main.js`, and register `window.__landmarks.forbidden_city = forbiddenCityGroup`.
-2. Call `inspect_page` with `views: ["forbidden_city", "overview"]` and check:
-   - Zero console/page/HTTP errors;
-   - `landmarks.forbidden_city` has rich geometry (`mesh_count >= 40`, `triangle_count >= 5000`), `|ground_gap| <= 1.5`, size matching spec (`width >= 70, height >= 20, depth >= 65`), and high `in_frustum_ratio` in `forbidden_city` view!
-   - Non-dark, high-contrast visual stats.
+* A shallow curving jade canal along z around 106.8, between the gate and the south wall. Five individual white marble bridges across it, at x 0, ±7.3, ±14.6. Reuse bridge(w,length,rise) from 'arch_sdk', along Z, length around 8.8 and shallow rise around .95. Central bridge slightly wider and more ornate. Place each exactly across both shaped banks, rails terminating on land. Keep the bank surfaces higher than the water. No z-fighting. Dark rippled water with a reflected sky tint, curved marble coping and fine balusters and posts along the banks.
+* Gate of Supreme Harmony at (0,0,96). Separate named group taihe_gate about 28 wide, 11 deep and 11.8 high. Broad white marble terrace and stairs. Layered eaves of flowing imperial tile, painted beams, delicate round columns and recessed crimson doors. Side galleries connect to the compound. Pair of antique bronze guardian sculptures for scale. No camera collision as the visitor passes above this roof at .25.
+
+## Quality and performance
+
+Rich red ochre, muted golden tile, lapis and malachite banding, pale carved marble, stone and shadow. Add warm but restrained architectural lighting at night. Keep details readable in daylight. Use shared prototypes and instance repeated forms, including the repetitive court buildings, baluster posts and columns. Batch static details. Do not create hundreds of identical canvas textures. Use real gaps between elements and contact shadows. No stray diagonal poles, glowing windows on stone, floating beams, or opaque cubes obscuring the roof. The hero has priority over all background elements.
+
+Inspect positions .115 and .25 for approach and the principal portrait. Inspect .25 and .305 again in day mode. Preserve the complete hall at .25. Correct any visible problems, then give a brief final answer.

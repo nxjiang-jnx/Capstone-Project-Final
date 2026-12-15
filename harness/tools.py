@@ -179,7 +179,10 @@ class ToolRegistry:
             entry, views, positions = "sdk_gallery.html", ["gallery", "detail"], None
             mode = self.sandbox.sdk_part
             subject = {
-                "roof": "A single glazed hip roof, with eave trim and attached ridges",
+                "roof": ("Imperial Chinese wudian roof with ochre ceramic tiles. Curved concave slopes "
+                         "and rising eave corners are required. Look for attached curved ridges, seamless "
+                         "fascia, tiles draining down each face, and ornaments following the hips. "
+                         "Reject straight detached rods, gaps, or warped surface patterns"),
                 "bridge": "A freestanding arched marble footbridge",
                 "glass": "A flat sample of reflective, finely subdivided architectural glazing",
                 "tower": "A sealed leaning glass loft with a deliberate waist and flared crown",
