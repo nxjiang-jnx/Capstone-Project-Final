@@ -5,21 +5,21 @@
     "ground_y": 0,
     "north_direction": "-Z",
     "east_direction": "+X",
-    "units_note": "Stylized architectural scale (~1 unit ≈ 4-5m with hero landmark emphasis)"
+    "units_note": "Museum-scale district montage. Streets are compressed between clusters. Keep recognisable proportions within each building. Coordinates are design units, never metric labels."
   },
   "atmosphere_presets": {
     "dusk": {
       "label": "暮色京华",
-      "sky_top": "#0b1630",
-      "sky_horizon": "#c86d44",
-      "fog_color": "#2a2038",
-      "fog_density": 0.0019,
-      "sun_color": "#ffae66",
-      "sun_intensity": 2.4,
-      "sun_position": [140, 68, 95],
-      "hemi_sky": "#6d88c4",
-      "hemi_ground": "#221a28",
-      "hemi_intensity": 0.95,
+      "sky_top": "#355a86",
+      "sky_horizon": "#ffd4a5",
+      "fog_color": "#d0a598",
+      "fog_density": 0.00215,
+      "sun_color": "#ffda99",
+      "sun_intensity": 3.3,
+      "sun_position": [-152, 82, 66],
+      "hemi_sky": "#b9d5f4",
+      "hemi_ground": "#9f7556",
+      "hemi_intensity": 1.32,
       "emissive_boost": 1.0
     },
     "day": {
@@ -27,7 +27,7 @@
       "sky_top": "#2d68b8",
       "sky_horizon": "#cfe2f5",
       "fog_color": "#b7cde3",
-      "fog_density": 0.0012,
+      "fog_density": 0.00195,
       "sun_color": "#fff5e4",
       "sun_intensity": 2.7,
       "sun_position": [110, 145, 110],
@@ -40,14 +40,14 @@
       "label": "璀璨夜京",
       "sky_top": "#040814",
       "sky_horizon": "#152544",
-      "fog_color": "#091124",
-      "fog_density": 0.0021,
-      "sun_color": "#6488d8",
-      "sun_intensity": 0.9,
+      "fog_color": "#1a3255",
+      "fog_density": 0.0024,
+      "sun_color": "#98b9f8",
+      "sun_intensity": 0.97,
       "sun_position": [-90, 95, 70],
-      "hemi_sky": "#2c467a",
-      "hemi_ground": "#0c0f1a",
-      "hemi_intensity": 0.65,
+      "hemi_sky": "#839aca",
+      "hemi_ground": "#674738",
+      "hemi_intensity": 0.72,
       "emissive_boost": 1.55
     }
   },
@@ -72,18 +72,18 @@
           "name": "太和殿 (Hall of Supreme Harmony)",
           "position": [0, 0, 60],
           "podium_tiers": [
-            { "width": 46, "depth": 30, "height": 2.6 },
-            { "width": 40, "depth": 25, "height": 2.4 },
-            { "width": 34, "depth": 20, "height": 2.2 }
+            { "width": 55, "depth": 35, "height": 1.8 },
+            { "width": 50, "depth": 31.5, "height": 1.7 },
+            { "width": 45, "depth": 28, "height": 1.6 }
           ],
-          "hall_body": { "width": 28, "depth": 15, "height": 8.6, "front_bays": 11, "side_bays": 5 },
-          "roof": { "style": "double_eave_curved_hip", "lower_width": 35, "lower_depth": 21, "upper_width": 27, "upper_depth": 15, "peak_y": 26.5 }
+          "hall_body": { "width": 38, "depth": 21.8, "height": 6.4, "front_bays": 11, "side_bays": 5 },
+          "roof": { "style": "double_eave_curved_hip", "lower_width": 44, "lower_depth": 26, "upper_width": 39, "upper_depth": 22.4, "peak_y": 22.5 }
         },
         {
           "id": "taihe_gate",
           "name": "太和门 (Gate of Supreme Harmony)",
           "position": [0, 0, 96],
-          "size": [28, 13.5, 11]
+          "size": [28, 11.8, 11]
         },
         {
           "id": "golden_water_river",
@@ -120,28 +120,28 @@
           "name": "中国尊 (CITIC Tower, 528m)",
           "position": [86, 0, -24],
           "height": 96,
-          "base_width": 19,
-          "waist_width": 13,
+          "base_width": 14.2,
+          "waist_width": 9.84,
           "waist_y": 54,
-          "crown_width": 17.5,
-          "style": "hourglass_tapered_vessel_with_diagrid_fins"
+          "crown_width": 12.56,
+          "style": "concave_vessel_with_rounded_corners_and_fine_silver_vertical_fins"
         },
         {
           "id": "cctv_hq",
           "name": "央视总部大楼 (CCTV HQ, 234m)",
-          "position": [62, 0, -34],
-          "height": 54,
-          "podium": [28, 4, 24],
+          "position": [55, 0, -31],
+          "height": 47,
+          "podium": [31, 6, 28],
           "tower_lean_deg": 6,
-          "cantilever_y": [40, 54],
+          "cantilever_y": [31, 47],
           "style": "twin_leaning_towers_cantilevered_L_loop_diagrid"
         },
         {
           "id": "china_world_towers",
           "name": "国贸三期 A/B 座",
           "towers": [
-            { "id": "cwt_a", "position": [108, 0, -6], "width": 14, "depth": 14, "height": 68 },
-            { "id": "cwt_b", "position": [116, 0, -28], "width": 12.5, "depth": 12.5, "height": 58 }
+            { "id": "cwt_a", "position": [108, 0, -6], "width": 12.5, "depth": 12.5, "height": 62 },
+            { "id": "cwt_b", "position": [120, 0, -33], "width": 12, "depth": 12, "height": 56 }
           ]
         },
         {
@@ -172,17 +172,17 @@
           "id": "birds_nest",
           "name": "国家体育场·鸟巢 (National Stadium)",
           "position": [-64, 0, -48],
-          "radius_x": 18,
+          "radius_x": 19.5,
           "radius_z": 22,
-          "peak_height": 16.5,
-          "valley_height": 10.5,
+          "peak_height": 10.5,
+          "valley_height": 6.8,
           "style": "saddle_elliptical_bowl_with_interwoven_steel_lattice"
         },
         {
           "id": "water_cube",
           "name": "国家游泳中心·水立方 (Water Cube)",
-          "position": [-104, 0, -50],
-          "size": [25, 10.5, 25],
+          "position": [-105, 0, -51],
+          "size": [25, 4.6, 25],
           "style": "translucent_voronoi_etfe_bubble_prism"
         },
         {
@@ -204,36 +204,41 @@
   "camera_views": {
     "overview": {
       "progress": 0.0,
-      "position": [8, 102, 196],
-      "target": [6, 16, -6],
+      "position": [26, 65, 192],
+      "target": [1, 29, -8],
+      "fov": 50,
       "title": "京华全景 · 古今中轴",
       "subtitle": "从紫禁城金顶中轴到国贸云端天际线，再至双奥之城，一卷纵览北京三维建筑群。"
     },
     "forbidden_city": {
       "progress": 0.25,
-      "position": [30, 23, 128],
-      "target": [0, 11, 64],
+      "position": [16, 16.8, 100],
+      "target": [-3, 11.7, 61],
+      "fov": 51,
       "title": "紫禁之巅 · 故宫太和殿",
       "subtitle": "三层汉白玉须弥座承托朱红十一开间殿宇，重檐庑殿金顶与内金水五桥构筑礼制中轴。"
     },
     "cbd": {
       "progress": 0.55,
-      "position": [150, 38, 42],
-      "target": [84, 34, -20],
+      "position": [103, 33, 107],
+      "target": [74, 46, -22],
+      "fov": 55,
       "title": "云端天际 · 国贸 CBD",
       "subtitle": "528米中国尊收腰拔地而起，央视总部大楼双斜塔悬挑成环，勾勒现代首都金融地标群。"
     },
     "olympic": {
       "progress": 0.82,
-      "position": [-138, 28, 10],
-      "target": [-80, 12, -52],
+      "position": [-63, 22, 22],
+      "target": [-88, 16.5, -51],
+      "fov": 55,
       "title": "双奥荣光 · 鸟巢与水立方",
       "subtitle": "交织钢构鞍形鸟巢透出炽热红光，与蔚蓝 ETFE 气泡水立方及五环奥林匹克塔遥相辉映。"
     },
     "night": {
       "progress": 1.0,
-      "position": [-28, 64, 162],
-      "target": [26, 20, -16],
+      "position": [-65, 67, 180],
+      "target": [16, 27, 0],
+      "fov": 54,
       "title": "璀璨夜京 · 自由探索",
       "subtitle": "暮色入夜，灯火点亮中轴与天际线。可切换昼夜氛围，或开启自由环视近距离巡览建筑细节。"
     }

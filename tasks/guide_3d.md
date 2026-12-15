@@ -1,56 +1,16 @@
-# Beijing 3D Showcase — Engineering & Visual Quality Guide
+# 京华三维 · art direction and interface
 
-All code you author MUST live under `product/`. Never edit `product/vendor/` (it contains local Three.js libraries).
+An architectural exhibition of Beijing at golden hour, observed from a low flying camera. Recognizable monumental forms, the human scale of railings, street markings and shaded trees, a luminous horizon dissolving into layered mountains. A filmic sweep from cool shadow to warm light. Dense fine detail at close range and clear silhouettes from far away. Avoid comic saturated colors, black unlit faces, floating blocks, sparkle, cartoon outlines, random neon and the look of a game map.
 
-## 1. Local Three.js Imports (Offline, Zero CDN)
-In `product/index.html`, declare an ES import map pointing strictly to local vendor files:
-```html
-<script type="importmap">
-{
-  "imports": {
-    "three": "./vendor/three.module.min.js",
-    "three/addons/": "./vendor/"
-  }
-}
-</script>
-```
-Then inside any `product/js/*.js` ES module:
-```js
-import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/OrbitControls.js';
-```
-Note: `product/vendor/` contains `three.module.min.js` and `OrbitControls.js`.
+## Working agreement
 
-## 2. Verifier Contract (`window.__*` Hooks)
-The automated Playwright 3D verifier (`inspect_page` & `tasks/verify_m*.py`) inspects these globals:
-- `window.__THREE = THREE;`
-- `window.__scene = scene;`
-- `window.__camera = camera;`
-- `window.__landmarks = { forbidden_city, cbd, olympic };` (register each landmark `THREE.Group` as soon as its module is implemented!)
-- `window.__sceneReady = true;` (set ONLY after initial geometry, lighting, URL query `?p=`/`?view=`/`?mode=` camera placement, and at least one `renderer.render(scene, camera)` call complete!)
-- `window.__app = { camera, scene, landmarks, getState, setProgress, setView, setMode, setOrbitEnabled }`:
-  - `getState()` returns `{ progress, view, chapter, mode, orbitEnabled, target: [tx, ty, tz] }`
-  - URL query handling on startup:
-    - `?view=overview|forbidden_city|cbd|olympic|night` jumps directly to that camera preset & chapter.
-    - `?p=0.0..1.0` jumps directly to that scroll progress along the camera spline.
-    - `?mode=dusk|day|night` sets the initial lighting/atmosphere preset (default: `dusk`).
+* Write under product/ only. Three.js r170, OrbitControls and the verified studies are local. The HTTP root is product/. Module spec files are only available at authoring time. No remote dependencies, fonts, images, fetch of tasks or runtime library downloads. No build step for the normal site.
+* One world, Y up. Coordinates in tasks/specs/beijing_landmarks.json are design units. The three districts have individual scales and compressed distances. Use the specified building root names verbatim so automated checks can track actual projected geometry and camera framing.
+* ES import map names are three, three/addons/ and arch_sdk. The latter exports roof(w,d,h), bridge(w,length,rise) along Z, glass(cols,rows,seed), tower(w,d,h,waist,crown,dx,dz,seed), lattice(rx,rz,h,count), membrane(). Centered XZ base at y=0. Never modify vendor files. Reuse materials, geometries and textures. Batch static detail and instance identical meshes. Keep decorative objects in scale, no z-fighting. Use shadow-casting key light and baked detail at street level.
+* Keep the entire chapter subject visible above the caption. No crowns behind headers or cut-off roofs. All close-up progress positions must be intentional. Do not move the camera through other buildings. Keep colors realistic in all three modes. Strictly separate illuminated mullions and window masks from stone/metal roofs and cladding. Avoid expensive per-frame reallocation, per-object lighting and texture regeneration.
 
-## 3. Visual Excellence Rules (Zero "Grey Box" Syndrome)
-1. **Rich Procedural CanvasTextures** (`product/js/geo_kit.js`):
-   - Generate crisp offscreen `<canvas>` textures (256x256 or 512x512) with `RepeatWrapping`:
-     - Glazed golden roof tiles (ribbed golden ridges + subtle sheen)
-     - Skyscraper curtain-wall window grid (dark architectural glass + warm/cool lit office windows + mullion frames)
-     - Water Cube Voronoi/ETFE glowing cyan bubble membrane
-     - Marble terrace & plaza stone grid
-2. **Sculpted Silhouettes**:
-   - **Forbidden City**: Double-eave curved hip roof (`重檐庑殿顶`) MUST flare gracefully with upturned corners (`飞檐`), tiered white marble terrace with balustrade posts, vermilion column colonnades, 5 arched Golden Water bridges, crimson perimeter wall + 4 corner watchtowers.
-   - **CBD**: China Zun MUST show the unmistakable concave waist and flared glowing crown; CCTV HQ MUST show two leaning angled towers joined by a cantilevered L-shaped sky overhang (`悬挑连廊`) with diagonal exoskeleton lines; China World Towers + glowing traffic light streaks along avenues.
-   - **Olympic Park**: Bird's Nest MUST have an elliptical saddle-shaped roofline wrapped in criss-crossing curved metallic `TubeGeometry` steel ribs over a glowing red-amber inner stadium bowl; Water Cube MUST glow cyan-blue with Voronoi/ETFE bubble texture & seam ribs; Olympic Tower has 5 staggered observation discs.
-3. **Atmosphere & Lighting**:
-   - Use `THREE.ACESFilmicToneMapping`, `renderer.outputColorSpace = THREE.SRGBColorSpace`, soft shadows (`PCFSoftShadowMap`), procedural gradient sky dome shader, `FogExp2`, directional sun + hemisphere fill + warm architectural accent lights at landmark hubs.
-4. **Performance**:
-   - Use `Math.min(window.devicePixelRatio, 2)`, share geometries/materials or `InstancedMesh` for repeated elements (balustrade posts, city context blocks, window/traffic particles) so headless WebGL stays responsive and crisp.
-5. **Ground Alignment**:
-   - Every landmark `THREE.Group` must have its base resting cleanly on `y = 0` (`|bbox.min.y| <= 1.5`). Never leave buildings floating!
-6. **Self-Contained Web Root (`product/`)**:
-   - The HTTP server serves ONLY `product/` as its web root (`/`). NEVER call `fetch('tasks/...')` or `fetch('../tasks/...')` from browser JS (that causes HTTP 404!). Put any runtime config/spec data inside `product/js/` (e.g., an ES module or inline constant).
+## Browser contract
+
+* Expose window.__THREE, __scene, __camera, __renderer, __landmarks, __app and __sceneReady. Set ready only after loading, applying URL, initializing the camera and rendering a complete frame. __landmarks is a live object keyed by forbidden_city, cbd, olympic as each module is built. Each root must be a real, visible Object3D in the scene. All geometry must be finite and grounded.
+* __app exposes scene, camera, renderer, landmarks, getState(), setProgress(p), setView(id), setMode(mode) and setOrbitEnabled(bool). getState returns actual progress, view, chapter, mode, orbitEnabled, target as a three-number array, and measured fps. Changes from URL, real scrolling and visible controls must agree. Query parameters ?p=0..1, ?view=overview|forbidden_city|cbd|olympic|night and ?mode=dusk|day|night. Immediate on initial load, eased thereafter. Chapter stops 0, .25, .55, .82, 1. Smooth camera motion, never uniform arc-length interpreting nonuniform stops. Mobile and desktop. No global horizontal overflow.
+* inspect_page takes views or positions and optional mode. The first two screenshots go to the local vision model each time. Check app state and projected rect [left, top, right, bottom] in screen fractions, console, WebGL and VLM feedback. Fix defects, then finish with a short text reply. Automatic acceptance runs after that reply. Never fake measurements or skip rendering for inspections.
