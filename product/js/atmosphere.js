@@ -3,12 +3,12 @@ import * as THREE from 'three';
 
 const PRESETS = {
   dusk: {
-    top: 0x27406e, mid: 0x8a6a86, low: 0xd99a72, horizon: 0xf2c9a0,
-    sun: 0xffd9a8, sunPos: [-260, 46, -140], sunI: 2.6,
-    hemiSky: 0x6a7fa8, hemiGround: 0x4a4038, hemiI: 0.55,
-    fog: 0xe8b98e, fogD: 0.0021,
-    cloud: 0xf5d9b8, cloudI: 0.5,
-    envTop: 0x35507e, envHorizon: 0xf0c49a, envGround: 0x3a352e,
+    top: 0x365783, mid: 0x958fae, low: 0xeab1a0, horizon: 0xffe1be,
+    sun: 0xffe9c4, sunPos: [-174, 34, -255], sunI: 2.4,
+    hemiSky: 0xc3d5f4, hemiGround: 0x967f70, hemiI: 1.25,
+    fog: 0xd8c4c0, fogD: 0.0019,
+    cloud: 0xf0d8c8, cloudI: 0.45,
+    envTop: 0x365783, envHorizon: 0xe8c8b0, envGround: 0x4a4440,
     night: 0,
   },
   day: {
@@ -21,13 +21,13 @@ const PRESETS = {
     night: 0,
   },
   night: {
-    top: 0x0a1226, mid: 0x14203c, low: 0x2a3350, horizon: 0x4a4a66,
+    top: 0x0a1226, mid: 0x14203c, low: 0x2a3350, horizon: 0x51597e,
     sun: 0xbfd0ff, sunPos: [160, 120, -200], sunI: 0.5,
-    hemiSky: 0x22304e, hemiGround: 0x141210, hemiI: 0.3,
+    hemiSky: 0x3a4c78, hemiGround: 0x24201c, hemiI: 0.7,
     fog: 0x1a2136, fogD: 0.0024,
     cloud: 0x3a4666, cloudI: 0.25,
     envTop: 0x101a30, envHorizon: 0x3c4258, envGround: 0x100e0c,
-    night: 1,
+    night: 1, edgeI: 0.5,
   },
 };
 
@@ -78,17 +78,18 @@ export function createAtmosphere(scene, renderer) {
         vec3 d = normalize(vDir);
         float h = clamp(d.y, -0.05, 1.0);
         vec3 col;
-        col = mix(uHorizon, uLow, smoothstep(0.0, 0.10, h));
-        col = mix(col, uMid, smoothstep(0.08, 0.38, h));
-        col = mix(col, uTop, smoothstep(0.30, 0.85, h));
-        // sun + aureole
+        // filmic blue-hour gradient: apricot haze -> rose -> periwinkle -> cool blue
+        col = mix(uHorizon, uLow, smoothstep(0.0, 0.045, h));
+        col = mix(col, uMid, smoothstep(0.045, 0.13, h));
+        col = mix(col, uTop, smoothstep(0.13, 0.25, h));
+        // pale golden setting sun: tight disc + soft glow
         float sd = max(dot(d, normalize(uSunDir)), 0.0);
-        col += uSunColor * (pow(sd, 900.0) * 1.6 + pow(sd, 24.0) * 0.35 + pow(sd, 4.0) * 0.12);
-        // wispy long clouds
+        col += uSunColor * (pow(sd, 2200.0) * 2.2 + pow(sd, 180.0) * 0.55 + pow(sd, 12.0) * 0.22 + pow(sd, 4.0) * 0.08);
+        // long thin high clouds near the sun band
         if (d.y > 0.015) {
           vec2 uv = d.xz / (d.y + 0.12) * 1.6;
-          float c = fbm(uv * 0.55 + vec2(uTime * 0.004, 0.0));
-          c = smoothstep(0.52, 0.85, c) * smoothstep(0.015, 0.10, d.y) * (1.0 - smoothstep(0.5, 0.9, d.y));
+          float c = fbm(uv * vec2(0.9, 0.35) + vec2(uTime * 0.004, 0.0));
+          c = smoothstep(0.55, 0.85, c) * smoothstep(0.015, 0.08, d.y) * (1.0 - smoothstep(0.35, 0.6, d.y));
           col = mix(col, uCloud, c * uCloudI);
         }
         // stars at night
@@ -98,27 +99,53 @@ export function createAtmosphere(scene, renderer) {
           col += vec3(0.9, 0.95, 1.0) * st * uNight * 0.8 * smoothstep(0.05, 0.3, d.y);
         }
         gl_FragColor = vec4(col, 1.0);
+        #include <colorspace_fragment>
       }`,
   });
   const sky = new THREE.Mesh(new THREE.SphereGeometry(R, 48, 32), skyMat);
   sky.frustumCulled = false;
   scene.add(sky);
 
-  /* ---- mountain ridges: three receding painted layers ---- */
+  /* ---- mountain ridges: three receding flowing silhouette layers ---- */
   function ridgeLayer(radius, height, color, seed, alpha) {
     const c = document.createElement('canvas');
     c.width = 2048; c.height = 256;
     const ctx = c.getContext('2d');
-    let s = seed;
+    let s = seed * 16807 + 1;
     const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+    // several smooth harmonics + faint irregular high-frequency detail
+    const H = [];
+    for (let k = 0; k < 6; k++) H.push({ f: 1.5 + k * 2.2 + rnd() * 1.5, a: 1 / (1 + k * 0.9), ph: rnd() * 6.283 });
+    const HF = [];
+    for (let k = 0; k < 3; k++) HF.push({ f: 22 + k * 17 + rnd() * 8, a: 0.05 / (1 + k), ph: rnd() * 6.283 });
+    const N = 1024;
+    const prof = new Float32Array(N + 1);
+    for (let i = 0; i <= N; i++) {
+      const t = i / N;
+      let v = 0;
+      for (const h of H) v += h.a * Math.sin(t * h.f * 6.283 + h.ph);
+      for (const h of HF) v += h.a * Math.sin(t * h.f * 6.283 + h.ph);
+      prof[i] = 0.5 + 0.5 * v;
+    }
+    // smooth the profile (moving average) to avoid spikes
+    const sm = new Float32Array(N + 1);
+    for (let i = 0; i <= N; i++) {
+      let acc = 0, n = 0;
+      for (let k = -3; k <= 3; k++) { const j = i + k; if (j >= 0 && j <= N) { acc += prof[j]; n++; } }
+      sm[i] = acc / n;
+    }
     ctx.clearRect(0, 0, 2048, 256);
-    ctx.fillStyle = color;
+    // vertical gradient: solid at ridge, fading to transparent at bottom
+    const grad = ctx.createLinearGradient(0, 0, 0, 256);
+    grad.addColorStop(0, color);
+    grad.addColorStop(0.55, color);
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = grad;
     ctx.beginPath();
     ctx.moveTo(0, 256);
-    const n = 26;
-    for (let i = 0; i <= n; i++) {
-      const x = (i / n) * 2048;
-      const y = 256 - height * (0.35 + 0.65 * (0.5 + 0.5 * Math.sin(i * 1.7 + seed) * Math.cos(i * 0.6 + seed * 2)) * (0.6 + 0.4 * rnd()));
+    for (let i = 0; i <= N; i++) {
+      const x = (i / N) * 2048;
+      const y = 256 - (256 - 40) * (0.25 + 0.75 * sm[i]);
       ctx.lineTo(x, y);
     }
     ctx.lineTo(2048, 256);
@@ -133,15 +160,19 @@ export function createAtmosphere(scene, renderer) {
     return mesh;
   }
   const ridges = [
-    ridgeLayer(1150, 90, '#5a6a86', 11, 0.55),
-    ridgeLayer(1280, 130, '#4a5a78', 29, 0.45),
-    ridgeLayer(1420, 170, '#3c4c6a', 47, 0.35),
+    ridgeLayer(1150, 90, '#7a86a0', 11, 0.5),
+    ridgeLayer(1280, 130, '#66738f', 29, 0.42),
+    ridgeLayer(1420, 170, '#525f7c', 47, 0.34),
   ];
   ridges.forEach(r => scene.add(r));
 
   /* ---- lights ---- */
   const hemi = new THREE.HemisphereLight(PRESETS.dusk.hemiSky, PRESETS.dusk.hemiGround, PRESETS.dusk.hemiI);
   scene.add(hemi);
+  // gentle cool blue edge light for night readability
+  const edge = new THREE.DirectionalLight(0x5a7ac0, 0);
+  edge.position.set(120, 80, 160);
+  scene.add(edge);
   const sun = new THREE.DirectionalLight(PRESETS.dusk.sun, PRESETS.dusk.sunI);
   sun.position.set(...PRESETS.dusk.sunPos);
   sun.castShadow = true;
@@ -195,7 +226,7 @@ export function createAtmosphere(scene, renderer) {
     target.copy(cA).lerp(cB, t);
   }
   function applyPreset(mode, t = 0) {
-    const from = state.preset, to = PRESETS[mode];
+    const from = state._from || state.preset, to = PRESETS[mode];
     const mix = (a, b) => a + (b - a) * t;
     lerpColor(skyMat.uniforms.uTop.value, from.top, to.top, t);
     lerpColor(skyMat.uniforms.uMid.value, from.mid, to.mid, t);
@@ -216,14 +247,16 @@ export function createAtmosphere(scene, renderer) {
     hemi.color.copy(cA.setHex(from.hemiSky).lerp(cB.setHex(to.hemiSky), t));
     hemi.groundColor.copy(cA.setHex(from.hemiGround).lerp(cB.setHex(to.hemiGround), t));
     hemi.intensity = mix(from.hemiI, to.hemiI, t);
+    edge.intensity = mix(from.edgeI ?? 0, to.edgeI ?? 0, t);
     scene.fog.color.copy(cA.setHex(from.fog).lerp(cB.setHex(to.fog), t));
     scene.fog.density = mix(from.fogD, to.fogD, t);
-    ridges[0].material.color.copy(cA.setHex(0xffffff).lerp(cB.setHex(0xffffff), t));
-    state.preset = { ...to };
     state.mode = mode;
-    scene.environment = envScenes[mode];
-    for (const f of modeListeners) f();
-    bakeShadows(); // rebake the static shadow map for the new sun
+    if (t >= 1) {
+      state.preset = { ...to };
+      scene.environment = envScenes[mode];
+      for (const f of modeListeners) f();
+      bakeShadows(); // rebake the static shadow map for the new sun
+    }
   }
 
   const artificial = []; // { light, dusk, day, night }
@@ -233,8 +266,14 @@ export function createAtmosphere(scene, renderer) {
     applyArtificial();
   }
   function applyArtificial() {
-    const m = state.mode;
-    for (const a of artificial) a.light.intensity = a[m];
+    // during a transition, blend the artificial intensities with the same
+    // easing so lamps/cars ramp smoothly with the sky
+    const t = state._targetMode ? state._t * state._t * (3 - 2 * state._t) : 1;
+    const fromM = state._fromMode || state.mode, toM = state.mode;
+    for (const a of artificial) {
+      const v = a[fromM] + (a[toM] - a[fromM]) * t;
+      a.light.intensity = v;
+    }
     for (const f of artificialListeners) f();
   }
   function onModeChange(fn) { modeListeners.push(fn); }
@@ -242,11 +281,27 @@ export function createAtmosphere(scene, renderer) {
 
   function setMode(mode, instant = false) {
     if (!PRESETS[mode]) mode = 'dusk';
-    if (instant) { applyPreset(mode, 1); applyArtificial(); return; }
+    if (instant) { state._from = { ...state.preset }; applyPreset(mode, 1); applyArtificial(); return; }
+    // capture the current interpolated state as the transition source
     state._from = { ...state.preset };
+    if (state._targetMode) {
+      // mid-transition: snapshot the actual interpolated values
+      const e = state._t * state._t * (3 - 2 * state._t);
+      const f = state._from, o = PRESETS[state._targetMode];
+      const m = (a, b) => a + (b - a) * e;
+      const snap = {};
+      for (const k of ['top', 'mid', 'low', 'horizon', 'sun', 'cloud', 'hemiSky', 'hemiGround', 'fog']) {
+        snap[k] = new THREE.Color(f[k]).lerp(new THREE.Color(o[k]), e).getHex();
+      }
+      for (const k of ['sunI', 'hemiI', 'fogD', 'cloudI', 'night']) snap[k] = m(f[k], o[k]);
+      snap.sunPos = [m(f.sunPos[0], o.sunPos[0]), m(f.sunPos[1], o.sunPos[1]), m(f.sunPos[2], o.sunPos[2])];
+      state._from = snap;
+    }
     state._to = PRESETS[mode];
     state._t = 0;
     state._targetMode = mode;
+    state._fromMode = state.mode;
+    applyArtificial(); // start the artificial-light ramp immediately
   }
 
   function update(dt) {
@@ -256,7 +311,7 @@ export function createAtmosphere(scene, renderer) {
       state._t = Math.min(1, state._t + dt / 2.2);
       const e = state._t * state._t * (3 - 2 * state._t);
       applyPreset(state._targetMode, e);
-      if (state._t >= 1) { state._targetMode = null; applyArtificial(); }
+      if (state._t >= 1) { state._targetMode = null; state._fromMode = null; applyArtificial(); }
     }
   }
 

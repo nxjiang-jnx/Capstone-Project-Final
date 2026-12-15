@@ -109,43 +109,53 @@ function paintGround(ctx, S) {
   }
 }
 
-/* ---------------- building facade atlas ---------------- */
+/* ---------------- building facade atlas ----------------
+   One atlas tile = one building face: 10 window columns x 12 floors.
+   Day and night textures share the exact same window rectangles so the
+   emissive mask aligns pixel-for-pixel with the color map. */
+const ATLAS_COLS = 10, ATLAS_ROWS = 12;
 function paintFacade(ctx, S) {
   const r = rng(77);
-  const cols = 8, rows = 12;
-  const cw = S / cols, ch = S / rows;
-  const tones = ['#8a8578', '#7d7a72', '#948d7e', '#6f6c66', '#8d8474', '#7a7f85'];
-  for (let i = 0; i < cols; i++) {
-    for (let j = 0; j < rows; j++) {
-      ctx.fillStyle = tones[Math.floor(r() * tones.length)];
-      ctx.fillRect(i * cw, j * ch, cw, ch);
-      // window grid: larger, darker, high contrast
-      const wc = 4, wr = 5;
-      for (let a = 0; a < wc; a++) {
-        for (let b = 0; b < wr; b++) {
-          const lit = r() < 0.55;
-          ctx.fillStyle = lit ? 'rgba(24,30,44,0.95)' : 'rgba(96,104,118,0.85)';
-          ctx.fillRect(i * cw + cw * (0.12 + a * 0.23), j * ch + ch * (0.10 + b * 0.18), cw * 0.18, ch * 0.13);
-        }
-      }
+  const cw = S / ATLAS_COLS, ch = S / ATLAS_ROWS;
+  // concrete mullion base
+  ctx.fillStyle = '#9a968e';
+  ctx.fillRect(0, 0, S, S);
+  for (let i = 0; i < ATLAS_COLS; i++) {
+    for (let j = 0; j < ATLAS_ROWS; j++) {
+      // slightly inset ribbon window with thin spandrel band
+      const wx = i * cw + cw * 0.14, wy = j * ch + ch * 0.16;
+      const ww = cw * 0.72, wh = ch * 0.52;
+      // glass: cool blue-grey with restrained highlight
+      const g = 118 + Math.floor(r() * 26);
+      ctx.fillStyle = `rgb(${g - 14},${g - 4},${g + 12})`;
+      ctx.fillRect(wx, wy, ww, wh);
+      // faint diagonal glass highlight
+      ctx.fillStyle = 'rgba(255,255,255,0.10)';
+      ctx.fillRect(wx, wy, ww * 0.35, wh);
+      // thin spandrel band under each window
+      ctx.fillStyle = 'rgba(70,68,64,0.55)';
+      ctx.fillRect(wx, wy + wh, ww, ch * 0.08);
     }
   }
 }
 function paintFacadeNight(ctx, S) {
   const r = rng(99);
-  const cols = 8, rows = 12;
-  const cw = S / cols, ch = S / rows;
-  for (let i = 0; i < cols; i++) {
-    for (let j = 0; j < rows; j++) {
-      ctx.fillStyle = '#23262e';
-      ctx.fillRect(i * cw, j * ch, cw, ch);
-      const wc = 4, wr = 5;
-      for (let a = 0; a < wc; a++) {
-        for (let b = 0; b < wr; b++) {
-          const lit = r() < 0.3;
-          ctx.fillStyle = lit ? 'rgba(255,205,130,0.95)' : 'rgba(30,34,44,0.9)';
-          ctx.fillRect(i * cw + cw * (0.15 + a * 0.22), j * ch + ch * (0.12 + b * 0.17), cw * 0.14, ch * 0.10);
-        }
+  const cw = S / ATLAS_COLS, ch = S / ATLAS_ROWS;
+  ctx.fillStyle = '#000000';
+  ctx.fillRect(0, 0, S, S);
+  for (let i = 0; i < ATLAS_COLS; i++) {
+    for (let j = 0; j < ATLAS_ROWS; j++) {
+      const wx = i * cw + cw * 0.14, wy = j * ch + ch * 0.16;
+      const ww = cw * 0.72, wh = ch * 0.52;
+      // sparse warm office lights: whole suites of neighbors lit together
+      const suite = r() < 0.22;
+      if (suite) {
+        const warm = 190 + Math.floor(r() * 40);
+        ctx.fillStyle = `rgba(255,${warm},${warm * 0.55},0.95)`;
+        ctx.fillRect(wx, wy, ww, wh);
+      } else if (r() < 0.08) {
+        ctx.fillStyle = 'rgba(255,215,150,0.8)';
+        ctx.fillRect(wx, wy, ww, wh);
       }
     }
   }
@@ -211,49 +221,63 @@ export function buildUrbanBase(scene, atmosphere, renderer) {
     group.add(m);
   }
 
-  // facade materials (day + night variants), 4 tone variants for variety
+  // facade materials: single shared material, per-instance tone variation
   const facadeTex = makeCanvasTexture(512, paintFacade, { srgb: true, anisotropy: 4 });
   const facadeNightTex = makeCanvasTexture(512, paintFacadeNight, { srgb: true, anisotropy: 4 });
-  const facadeTones = [0xffffff, 0xd8d2c4, 0xc9c2b4, 0xb8b4ac];
-  const facadeMats = facadeTones.map(t => new THREE.MeshStandardMaterial({ map: facadeTex, color: t, roughness: 0.8, metalness: 0.08 }));
-  const facadeNightMats = facadeTones.map(t => new THREE.MeshStandardMaterial({
-    map: facadeNightTex, color: t, roughness: 0.8, metalness: 0.08,
+  const facadeMats = [new THREE.MeshStandardMaterial({ map: facadeTex, roughness: 0.85, metalness: 0.05 })];
+  const facadeNightMats = [new THREE.MeshStandardMaterial({
+    map: facadeTex, roughness: 0.85, metalness: 0.05,
     emissive: 0xffc070, emissiveMap: facadeNightTex, emissiveIntensity: 0,
-  }));
-  const roofMat = new THREE.MeshStandardMaterial({ color: 0x3c3a38, roughness: 0.9, metalness: 0.05 });
-  const roofMat2 = new THREE.MeshStandardMaterial({ color: 0x4a4642, roughness: 0.9, metalness: 0.05 });
+  })];
+  const roofMat = new THREE.MeshStandardMaterial({ color: 0x3c3a38, roughness: 0.95, metalness: 0.02 });
+  const roofMat2 = new THREE.MeshStandardMaterial({ color: 0x4a4642, roughness: 0.95, metalness: 0.02 });
 
 
 
-  // building placement
+  // building placement: one main slab or a pair on separated lots, no overlap
   const boxGeo = new THREE.BoxGeometry(1, 1, 1);
   boxGeo.translate(0, 0.5, 0);
   const roofGeo = new THREE.BoxGeometry(1, 1, 1);
   const transforms = [], roofTransforms = [];
   const roofTall = [];
+  const placed = []; // AABBs for overlap rejection
+  const overlaps = (x, z, w, d) => placed.some(b =>
+    x - w / 2 < b.x + b.w / 2 && x + w / 2 > b.x - b.w / 2 &&
+    z - d / 2 < b.z + b.d / 2 && z + d / 2 > b.z - b.d / 2);
+  const nearLandmark = (x, z) =>
+    (x > -56 && x < 56 && z > -52 && z < 21) ||          // palace + immediately behind
+    (x > -152 && x < -22 && z > -165 && z < -106);      // behind stadium
   for (let bx = -EXT + GRID; bx < EXT; bx += GRID) {
     for (let bz = -EXT + GRID; bz < EXT; bz += GRID) {
       const cx = bx + GRID / 2, cz = bz + GRID / 2;
       if (inPlot(cx, cz, 2)) continue;
-      // skip blocks touching Chang'an median band
-      if (Math.abs(cz - 12) < 15 && r() < 0.5) continue;
-      const n = 1 + Math.floor(r() * 3);
-      for (let k = 0; k < n; k++) {
-        const w = 6 + r() * 10, d = 6 + r() * 10;
-        const x = cx + (r() - 0.5) * (GRID - w - 8);
-        const z = cz + (r() - 0.5) * (GRID - d - 8);
-        if (inPlot(x, z, 1)) continue;
+      // protect the wide avenue along z=12
+      if (Math.abs(cz - 12) < 15) continue;
+      // planted block instead of buildings
+      if (r() < 0.10) continue;
+      const pair = r() < 0.45;
+      const lots = pair
+        ? [[cx - (GRID / 4) * (0.6 + r() * 0.4), cz], [cx + (GRID / 4) * (0.6 + r() * 0.4), cz]]
+        : [[cx + (r() - 0.5) * 3, cz + (r() - 0.5) * 3]];
+      for (const [lx, lz] of lots) {
+        if (inPlot(lx, lz, 1)) continue;
+        const setback = 2.5 + r() * 2;
+        const w = Math.min(GRID - 2 * setback, 7 + r() * 9);
+        const d = Math.min(GRID - 2 * setback, 7 + r() * 9);
+        if (overlaps(lx, lz, w, d)) continue;
         let maxH = 14 + r() * 26;
-        const distC = Math.hypot(x, z);
-        if (distC < 160) maxH = Math.min(maxH, 10 + r() * 14);
-        if (inLowZone(x, z)) maxH = Math.min(maxH, 6);
+        const distC = Math.hypot(lx, lz);
+        if (nearLandmark(lx, lz)) maxH = Math.min(maxH, 4 + r() * 4); // mostly low 4..8
+        else if (distC < 160) maxH = Math.min(maxH, 10 + r() * 14);
+        if (inLowZone(lx, lz)) maxH = Math.min(maxH, 6);
         if (distC > 500) maxH = Math.min(maxH, 8 + r() * 10);
         const h = 4 + r() * maxH;
         const ry = r() < 0.85 ? 0 : Math.PI / 2;
-        transforms.push({ x, y: 0, z, ry, sx: w, sy: h, sz: d });
+        placed.push({ x: lx, z: lz, w, d });
+        transforms.push({ x: lx, y: 0, z: lz, ry, sx: w, sy: h, sz: d });
         const rh = 0.5 + r() * 0.4;
-        roofTransforms.push({ x, y: h, z, ry, sx: w * 0.92, sy: rh, sz: d * 0.92 });
-        if (h > 20) roofTall.push({ x, y: h + rh, z, ry, sx: w * 0.5, sy: 0.8, sz: d * 0.5 });
+        roofTransforms.push({ x: lx, y: h, z: lz, ry, sx: w * 0.92, sy: rh, sz: d * 0.92 });
+        if (h > 20) roofTall.push({ x: lx, y: h + rh, z: lz, ry, sx: w * 0.5, sy: 0.8, sz: d * 0.5 });
       }
     }
   }
@@ -277,31 +301,58 @@ export function buildUrbanBase(scene, atmosphere, renderer) {
   roofs.castShadow = roofs.receiveShadow = true;
   group.add(bldgs, roofs);
 
-  // per-instance UV scale via onBeforeCompile: scale facade UVs by building dims
-  const uvScaleArr = new Float32Array(transforms.length * 2);
+  // per-instance UV scale + offset via onBeforeCompile:
+  // one atlas repeat = 10 cols x 12 floors over ~36 x 56 world units.
+  // Both vMapUv and vEmissiveMapUv get the SAME transform so the night
+  // light mask stays pixel-aligned with the day facade.
+  const uvScaleArr = new Float32Array(transforms.length * 4);
+  const toneCol = new THREE.Color();
+  const tonePalette = [0x9aa4b0, 0xb8bcc0, 0xc2b8a4, 0x8a8f96]; // blue-grey, silver, sandstone, slate
   transforms.forEach((t, i) => {
-    uvScaleArr[i * 2] = Math.max(t.sx, t.sz) / 36;  // u: ~36 world units per atlas repeat
-    uvScaleArr[i * 2 + 1] = t.sy / 56;               // v: ~56 world units per atlas repeat
+    uvScaleArr[i * 4] = Math.max(t.sx, t.sz) / 36;
+    uvScaleArr[i * 4 + 1] = t.sy / 56;
+    uvScaleArr[i * 4 + 2] = (i * 0.37) % 1;   // vary starting column
+    uvScaleArr[i * 4 + 3] = (i * 0.61) % 1;   // vary starting row
+    toneCol.setHex(tonePalette[i % tonePalette.length]);
+    // taper tone darker toward the bottom to anchor walls
+    toneCol.multiplyScalar(0.82 + 0.18 * Math.min(1, t.sy / 30));
+    bldgs.setColorAt(i, toneCol);
   });
-  const uvScaleAttr = new THREE.InstancedBufferAttribute(uvScaleArr, 2);
+  const uvScaleAttr = new THREE.InstancedBufferAttribute(uvScaleArr, 4);
   boxGeo.setAttribute('aUvScale', uvScaleAttr);
+  if (bldgs.instanceColor) bldgs.instanceColor.needsUpdate = true;
   const patchFacadeMat = (mat) => {
     mat.onBeforeCompile = (shader) => {
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute vec2 aUvScale;')
+        .replace('#include <common>', '#include <common>\nattribute vec4 aUvScale;')
         .replace('#include <uv_vertex>', `#include <uv_vertex>
         #ifdef USE_MAP
-          vMapUv = vMapUv * aUvScale;
+          vMapUv = vMapUv * aUvScale.xy + aUvScale.zw;
+        #endif
+        #ifdef USE_EMISSIVEMAP
+          vEmissiveMapUv = vEmissiveMapUv * aUvScale.xy + aUvScale.zw;
         #endif`);
     };
     mat.customProgramCacheKey = () => 'facade-uvscale';
   };
   facadeMats.forEach(patchFacadeMat);
   facadeNightMats.forEach(patchFacadeMat);
+  // varied low cooling / lift housings on larger roofs
   if (roofTall.length) {
-    const tops = new THREE.InstancedMesh(roofGeo, roofMat2, roofTall.length);
-    setM(tops, roofTall);
-    group.add(tops);
+    const housingSpecs = [];
+    roofTall.forEach((t, i) => {
+      const n = 1 + (i % 3);
+      for (let k = 0; k < n; k++) {
+        const hw = 1.2 + r() * 1.6, hd = 1.2 + r() * 1.6, hh = 0.7 + r() * 0.9;
+        housingSpecs.push({
+          x: t.x + (r() - 0.5) * t.sx * 0.5, y: t.y, z: t.z + (r() - 0.5) * t.sz * 0.5,
+          ry: r() < 0.5 ? 0 : Math.PI / 2, sx: hw, sy: hh, sz: hd,
+        });
+      }
+    });
+    const housings = new THREE.InstancedMesh(roofGeo, roofMat2, housingSpecs.length);
+    setM(housings, housingSpecs);
+    group.add(housings);
   }
 
   // trees: instanced cones + trunks along boulevards, parks, tree alleys
@@ -319,6 +370,23 @@ export function buildUrbanBase(scene, atmosphere, renderer) {
     if (inPlot(x, z, 6) || inLowZone(x, z)) continue;
     if (Math.abs(z - 12) < 14 || Math.abs(x) < 6) continue;
     treeSpots.push([x, z]);
+  }
+  // leafy plantings around Olympic Green + natural clusters bordering clear plots
+  for (let i = 0; i < 160; i++) {
+    const x = -132 + r() * 103, z = -12 + r() * 94;
+    if (inPlot(x, z, 2)) continue;
+    treeSpots.push([x, z]);
+  }
+  for (const p of PLOTS) {
+    for (let i = 0; i < 26; i++) {
+      const edge = Math.floor(r() * 4);
+      const t = r();
+      const x = edge < 2 ? p.x0 - 4 - r() * 6 : p.x1 + 4 + r() * 6;
+      const z = edge < 2 ? p.z0 + t * (p.z1 - p.z0) : p.z0 - 4 - r() * 6;
+      const x2 = edge >= 2 ? p.x0 + t * (p.x1 - p.x0) : x;
+      const z2 = edge >= 2 ? p.z1 + 4 + r() * 6 : z;
+      treeSpots.push([x2, z2]);
+    }
   }
   const trunkGeo = new THREE.CylinderGeometry(0.14, 0.22, 2.6, 5);
   trunkGeo.translate(0, 1.3, 0);
@@ -376,19 +444,20 @@ export function buildUrbanBase(scene, atmosphere, renderer) {
   const lampUpdate = () => { lampMat.emissiveIntensity = lampProxy.intensity; };
   atmosphere.onArtificialChange(lampUpdate);
 
-  // traffic: small moving boxes on Chang'an
-  const carGeo = new THREE.BoxGeometry(1.8, 0.9, 4);
-  carGeo.translate(0, 0.55, 0);
+  // traffic: small cars on Chang'an, long axis along X travel, one direction per lane
+  const carGeo = new THREE.BoxGeometry(4.2, 0.8, 1.7);
+  carGeo.translate(0, 0.5, 0);
   const carMat = new THREE.MeshStandardMaterial({ color: 0x888888, roughness: 0.5, metalness: 0.4, emissive: 0xff9944, emissiveIntensity: 0.3 });
   carMat.toneMapped = false; // warm car lights stay visible at night
   const N = 42;
   const cars = new THREE.InstancedMesh(carGeo, carMat, N);
   const carState = [];
   for (let i = 0; i < N; i++) {
+    const dir = i % 2 === 0 ? 1 : -1; // one direction per lane
     carState.push({
       x: (r() - 0.5) * 2 * EXT,
-      lane: r() < 0.5 ? -6.5 : 6.5,
-      v: (14 + r() * 10) * (r() < 0.5 ? 1 : -1),
+      lane: dir > 0 ? -6.5 : 6.5,
+      v: (14 + r() * 10) * dir,
       c: new THREE.Color().setHSL(r(), 0.35, 0.45),
     });
     cars.setColorAt(i, carState[i].c);
@@ -417,9 +486,10 @@ export function buildUrbanBase(scene, atmosphere, renderer) {
   }
 
   function onModeChange() {
-    const night = atmosphere.mode === 'night';
-    bldgs.material = night ? facadeNightMats[0] : facadeMats[0];
-    facadeNightMats.forEach(m => { m.emissiveIntensity = night ? 1.6 : 0; });
+    const mode = atmosphere.mode;
+    bldgs.material = mode === 'night' ? facadeNightMats[0] : facadeMats[0];
+    // warm office lights: luminous at night, subtle at dusk, off in day
+    facadeNightMats.forEach(m => { m.emissiveIntensity = mode === 'night' ? 2.2 : mode === 'dusk' ? 0.55 : 0; });
     lampUpdate(); carUpdate();
   }
   atmosphere.onModeChange(onModeChange);
