@@ -11,10 +11,23 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from harness.tracer import TraceLogger, _gpu_mib, summarize_vllm_metrics
+from harness.tracer import TraceLogger, _gpu_mib, scrape_vllm_metrics, summarize_vllm_metrics
 
 
 class ServiceTraceTest(unittest.TestCase):
+    def test_signed_exponents_and_truncated_samples(self):
+        samples = (
+            b'vllm:latency_sum{engine="0"} 9.343959391117096e-05\n'
+            b'vllm:tokens_total 1.01E+06 123456\n'
+            b'vllm:delta -.25e2\nvllm:broken 2e\nvllm:broken 3.14abc\n'
+            b'vllm:unavailable +Inf\nvllm:unavailable NaN\n'
+        )
+        with patch("harness.tracer.build_opener") as opener:
+            opener.return_value.open.return_value = io.BytesIO(samples)
+            totals = scrape_vllm_metrics("http://127.0.0.1:8102/v1")
+        self.assertEqual(totals, {"vllm:latency_sum": 9.343959391117096e-05,
+                                  "vllm:tokens_total": 1010000, "vllm:delta": -25.0})
+
     def test_request_linkage_raw_snapshots_and_isolated_memory(self):
         before = (
             b'# HELP sample untouched\n'

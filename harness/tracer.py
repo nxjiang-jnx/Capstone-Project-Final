@@ -16,7 +16,10 @@ from pathlib import Path
 from typing import Any
 
 _LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
-_METRIC_LINE_RE = re.compile(r"^(vllm:[a-zA-Z0-9_]+)(?:\{[^}]*\})?\s+([-+]?[0-9eE.+]+)")
+_METRIC_LINE_RE = re.compile(
+    r"^(vllm:[a-zA-Z0-9_]+)(?:\{[^}]*\})?\s+"
+    r"([-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)(?=\s|$)"
+)
 
 
 def real_monotonic() -> float:
@@ -65,7 +68,8 @@ def scrape_vllm_metrics(
         m = _METRIC_LINE_RE.match(line)
         if m and not m.group(1).endswith(("_bucket", "_created")):
             name, val = m.group(1), float(m.group(2))
-            totals[name] = totals.get(name, 0.0) + val
+            if math.isfinite(val):
+                totals[name] = totals.get(name, 0.0) + val
     return totals
 
 
