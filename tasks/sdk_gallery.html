@@ -305,6 +305,16 @@ function checkConnections(root) {
   });
   if(beams.length<24) return;
   const unit=beams.filter(b=>Math.abs(b.length-1)<1e-4).length;
+  const key=p=>p.toArray().map(v=>v.toFixed(3)).join(',');
+  const unique=new Set(beams.map(b=>[key(b.a),key(b.b)].sort().join('|')));
+  const duplicate=beams.length-unique.size;
+  const sectors=Array(8).fill(0);
+  for(const {a,b} of beams) {
+    if(Math.min(a.y,b.y)>.45 || Math.max(a.y,b.y)<1.2) continue;
+    const foot=a.y<b.y?a:b;
+    const azimuth=Math.atan2(foot.z/22,foot.x/18);
+    sectors[Math.floor(azimuth*4/Math.PI+8)%8]++;
+  }
   const pos=new V();
   let n=0,free=0,isolated=0;
   const step=Math.max(1,Math.ceil(beams.length/640));
@@ -326,7 +336,12 @@ function checkConnections(root) {
     if(ends===2) isolated++;
     n++;
   }
-  state.steel={count:beams.length,unit,sampled:n,freeEnds:free,isolated};
+  state.steel={count:beams.length,unit,duplicate,sectors,sampled:n,freeEnds:free,isolated};
+  check(duplicate<=beams.length*.015,'lattice: '+duplicate+' duplicate segments. A queue must store separate points. '+
+    'Remove redundant diagonal blocks that save reused mutable endpoints.');
+  check(sectors.every(n=>n>=12) && sectors.reduce((s,n)=>s+n,0)>=135,
+    'lattice: sparse wall, number of feet per sector '+sectors+'. Distribute each family across the entire perimeter. '+
+    'Use 24 strong bands plus count medium plus count fine from ground to opening.');
   check(unit<beams.length*.22,'lattice: '+unit+'/'+beams.length+' steel members are exactly one unit long. '+
     'Vector3.normalize() changes its source vector. Save each segment length BEFORE normalization, or normalize a clone.');
   check(isolated<=n*.02 && free<=n*.19,'lattice: '+isolated+' detached bars and '+free+
