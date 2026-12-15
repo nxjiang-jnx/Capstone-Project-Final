@@ -178,9 +178,18 @@ window.__sceneReady = true;
                 Image.new("RGB", (640, 360), (40, 90, 160)).save(shot)
                 base_url = f"http://127.0.0.1:{srv.server_port}/v1"
                 client = OpenAIStreamClient(base_url=base_url, model="qwen3.8-27b")
-                tracer = TraceLogger(Path(tmp) / "traces", run_id="vlm-test", module="m1", base_url=base_url)
+                tracer = TraceLogger(Path(tmp) / "traces", run_id="vlm-test", module="m1-foundation", base_url=base_url)
                 critic = VLMVisualCritic(client, tracer=tracer)
-                res = critic.review([shot], step=3, focus="Check golden roof silhouette")
+                res = critic.review([shot], step=3, focus="Check opening", geo_summary={"views": {
+                    "p100": {"query": "?p=1", "screenshot": str(shot),
+                             "app_state": {"progress": .02, "mode": "dusk"}},
+                    "p050": {"query": "?p=.5", "screenshot": "other.png", "app_state": {"progress": .5}}}})
+                request = json.loads(next(tracer.msgs_dir.glob("*.json")).read_text(encoding="utf-8"))
+                intro = request["messages"][-1]["content"][0]["text"]
+                self.assertIn("empty plots", intro)
+                self.assertIn("?p=1", intro)
+                self.assertIn('"progress": 0.02', intro)
+                self.assertNotIn("other.png", intro)
                 self.assertTrue(res["ok"], res)
                 self.assertTrue(_MockVLMHandler.saw_image_url)
                 self.assertTrue(res["passed"])

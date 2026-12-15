@@ -31,6 +31,17 @@ VLM_CRITIC_SYSTEM_PROMPT = (
 
 _JSON_BLOCK_RE = re.compile(r"\{.*\}", re.DOTALL)
 
+_STAGE_SUBJECTS = {
+    "m1-foundation": "Base city, camera and atmosphere. Three empty plots are reserved for the next stages.",
+    "m1b-city-light": "Check light, landscape, streets and building variety. Three reserved plots await landmarks.",
+    "m2a-taihe": "Taihe Hall, double eaves and stone terrace. The outer palace and canal follow next.",
+    "m2-forbidden-city": "The imperial precinct, including Taihe Hall, gate, bridges and palace silhouette.",
+    "m3a-cctv": "CCTV loop, angled legs, overhang and podium. Other CBD towers follow next.",
+    "m3-cbd": "The CBD skyline with the broad CCTV opening and the flared crown of CITIC Tower.",
+    "m4-olympic": "Olympic Green, warm stadium bowl under silver lattice, blue ETFE and observation tower.",
+    "m5-scroll-ui": "Complete exhibition. Review all visible controls, labels, composition and scene quality.",
+}
+
 
 def encode_screenshot_jpeg(path: Path, max_width: int = 896, quality: int = 86) -> str:
     """Downscale screenshot cleanly and encode as base64 JPEG data URL."""
@@ -107,7 +118,23 @@ class VLMVisualCritic:
             f"Review these {len(paths)} rendered 3D screenshots.",
             f"Module focus: {focus or 'Architectural quality, silhouette accuracy, framing, lighting, and material realism.'}",
         ]
+        subject = _STAGE_SUBJECTS.get(getattr(self.tracer, "module", ""))
+        if subject:
+            intro_lines.append("Current construction stage: " + subject)
         if geo_summary:
+            view_states = []
+            for view in (geo_summary.get("views") or {}).values():
+                if Path(view.get("screenshot") or "") not in paths:
+                    continue
+                state = view.get("app_state") or {}
+                if not isinstance(state, dict) or "progress" not in state:
+                    continue
+                view_states.append({"file": Path(view["screenshot"]).name, "requested": view.get("query"),
+                                    "actual": {k: state.get(k) for k in ("progress", "chapter", "mode")},
+                                    "camera": (view.get("camera") or {}).get("position")})
+            if view_states:
+                intro_lines.append("Check each query against its observed view, including unexpected resets. "
+                                   + json.dumps(view_states, ensure_ascii=False))
             compact_geo = {
                 "total_meshes": geo_summary.get("total_meshes"),
                 "total_triangles": geo_summary.get("total_triangles"),
