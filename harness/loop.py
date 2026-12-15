@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from dataclasses import dataclass
 from typing import Any
@@ -114,6 +115,7 @@ class CodingAgentLoop:
         t0, prompt_toks, comp_toks, step = real_monotonic(), 0, 0, 0
         last_prompt_toks = 0
         seen_calls: dict[str, int] = {}
+        applied_changes: dict[bytes, int] = {}
         steps_without_write = 0
         has_written_any = False
         pending_check = ""
@@ -181,6 +183,17 @@ class CodingAgentLoop:
                         step=step, tool=name, args=parsed_args, result=out,
                         exit_code=rc, duration_ms=dur_ms, files_changed=changed,
                     )
+                    if name in ("write_file", "edit_file") and not rc:
+                        signature = hashlib.sha256(json.dumps(
+                            [name, parsed_args], sort_keys=True, ensure_ascii=False
+                        ).encode()).digest()
+                        earlier = applied_changes.get(signature)
+                        if earlier is not None:
+                            out += (f"\n[Harness] This exact change already succeeded in step {earlier}. "
+                                    "The current code may be oscillating between two failed solutions. "
+                                    "Inspect the result, identify the invariant both versions violate, "
+                                    "then try a different construction. Avoid reverting again.")
+                        applied_changes[signature] = step
                     if name in ("read_file", "run_shell", "list_dir"):
                         sig = f"{name}:{json.dumps(parsed_args, sort_keys=True, ensure_ascii=False)}"
                         seen_calls[sig] = seen_calls.get(sig, 0) + 1

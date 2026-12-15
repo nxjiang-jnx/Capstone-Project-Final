@@ -65,6 +65,32 @@ class _LoopMockHandler(BaseHTTPRequestHandler):
 
 
 class AgentLoopTest(unittest.TestCase):
+    def test_repeating_a_successful_edit_flags_a_cycle_without_altering_tool_evidence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            edits = [("a", "b"), ("b", "a"), ("a", "b")]
+            sandbox = WorkspaceSandbox(tmp)
+            (Path(tmp) / "product" / "sample").write_text("a")
+            tracer = TraceLogger(Path(tmp) / "traces", run_id="cycle", module="test", base_url="")
+            client = Mock()
+            def turn(i, args=None):
+                calls = [] if args is None else [{"id": str(i), "type": "function", "function": {
+                    "name": "edit_file", "arguments": json.dumps(args)}}]
+                return LLMResponse(f"chatcmpl-{i}", {"role": "assistant", "content": "", "tool_calls": calls},
+                                   "", "", calls, {"prompt_tokens": 60, "completion_tokens": 15},
+                                   1, 1, 10, "2026-12-15T00:00:00Z", "2026-12-15T00:00:01Z")
+            client.chat.side_effect = [
+                turn(i, {"path": "product/sample", "search": a, "replace": b})
+                for i, (a,b) in enumerate(edits, 1)
+            ] + [turn(4)]
+            CodingAgentLoop(client=client, sandbox=sandbox, tracer=tracer,
+                            config=RunConfig(max_steps=4, auto_commit=False)).run("edit")
+            events = [json.loads(row) for row in tracer.trace_path.read_text().splitlines()]
+            records = [row["result"] for row in events if row["type"] == "tool"]
+            self.assertEqual(records, ["Updated product/sample (replaced 1 block)"] * 3)
+            last = [event for event in events if event["type"] == "llm"][-1]
+            snapshot = json.loads((tracer.msgs_dir / Path(last["messages"]).name).read_text())
+            self.assertIn("already succeeded in step 1", snapshot["messages"][-1]["content"])
+
     def test_repeated_reads_after_failed_inspection_keep_the_actual_failure(self):
         with tempfile.TemporaryDirectory() as tmp:
             client, registry = Mock(), Mock()

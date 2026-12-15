@@ -128,7 +128,9 @@ function verifyRoof(o) {
   const ratio=n=>+(n/(nx*nz)).toFixed(3);
   state.roof={coverage:ratio(hits),upward:ratio(upward),textured:ratio(tiled)};
   check(ratio(hits)>=.99, 'roof: holes or reversed faces, coverage '+ratio(hits));
-  check(ratio(upward)>=.88, 'roof: fix downward normals, upward coverage '+ratio(upward));
+  check(ratio(upward)>=.88, 'roof: upward normals on '+ratio(upward)+
+        ' of surface. A triangle ABC has normal AB cross AC in that order. AC cross AB gives the opposite sign.'+
+        ' Orient all tiles by positive Y, then recompute normals. A radial vector does not work on lifted eaves.');
   check(ratio(tiled)>=.72, 'roof: tiles require UVs and a map, mapped coverage '+ratio(tiled));
   const y=(x,z)=>shoot(o,x,20,z)?.point.y ?? -100;
   const peak=y(.37,.23), near=y(.37,8.9), middle=y(.37,5.1);
@@ -181,7 +183,8 @@ function verifyRoof(o) {
     }
   }
   state.roof.sectionError=+worstFit.toFixed(2);
-  check(worstFit<.58,'roof: check the four shrinking horizontal cross sections'+sample);
+  check(worstFit<.58,'roof: check the four shrinking horizontal cross sections'+sample+
+        '. Corner heights are final, including the lift. All points on the ridge are at y=6.');
 
   // At the corner both the tiles and their edge trim must rise. Rays cast
   // inward horizontally under the two long eaves should meet the fascia.
