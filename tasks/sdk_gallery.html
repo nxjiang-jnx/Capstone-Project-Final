@@ -300,6 +300,25 @@ function verifyTower(o) {
   check(facade?.uv && surface(facade)?.map?.isTexture, 'tower: facade needs a mapped glass surface');
 }
 
+function checkGlazing(root,x,y,z,dir) {
+  // A surface decal or a narrow brace can lie just in front of a window.
+  // Three raycasting sees the invisible texels of transparent decals too.
+  const hits=new T.Raycaster(new V(x,y,z),dir).intersectObject(root,true);
+  const hit=hits.find(h=>h.distance-hits[0].distance<.4 && h.object.visible &&
+    surface(h)?.visible && surface(h).map && surface(h).emissiveMap);
+  const mat=surface(hit);
+  if(!hit?.uv || !mat?.map?.isTexture || !mat.emissiveMap) return false;
+  for(const texture of [mat.map,mat.emissiveMap]) {
+    if (texture.matrixAutoUpdate) texture.updateMatrix();
+    const {x,y}=hit.uv.clone().applyMatrix3(texture.matrix);
+    if((texture.wrapS===T.ClampToEdgeWrapping && (x<-.001 || x>1.001)) ||
+       (texture.wrapT===T.ClampToEdgeWrapping && (y<-.001 || y>1.001))) {
+      check(false,'prism: UV outside the glass map with clamped edges will smear windows. Use RepeatWrapping on both glass maps for any repeating axis.');
+    }
+  }
+  return true;
+}
+
 function verifyPrism(sdk,o) {
   const under=shoot(o,0,-10,0,up);
   check(under && Math.abs(under.point.y)<.1 && !surface(under).map,
@@ -315,7 +334,8 @@ function verifyPrism(sdk,o) {
     const left=shoot(o,-40,y,-.9,alongX),right=shoot(o,40,y,-.9,new V(-1,0,0));
     check(left && right && Math.abs(left.point.x+7-5*y/35)<.32 && Math.abs(right.point.x-7-5*y/32)<.32,
           'prism: vertical sections do not follow the specified shear at y='+y);
-    for(const hit of [left,right]) if(hit?.uv && surface(hit)?.map?.isTexture) glazed++;
+    if(checkGlazing(o,-40,y,-.9,alongX)) glazed++;
+    if(checkGlazing(o,40,y,-.9,new V(-1,0,0))) glazed++;
   }
   check(glazed>=6,'prism: missing glazed facade UVs behind the diagrid');
   const overhang=sdk.prism([-8,15,-7,6,24],[-7,14,-8,5,[38,34,34,38]],3,11);
@@ -323,6 +343,11 @@ function verifyPrism(sdk,o) {
   const bottom=shoot(overhang,1,0,0,up),lid=shoot(overhang,1,60,0);
   check(bottom && Math.abs(bottom.point.y-24)<.1 && lid && Math.abs(lid.point.y-36.48)<.12,
         'prism: elevated specimen needs a soffit at y=24 and an inclined roof, no recentering');
+  let front=0;
+  for(const x of [-6.2,-4.4,1.1,6.4,9.7,12.3,13.7]) {
+    if(checkGlazing(overhang,x,29,25,new V(0,0,-1))) front++;
+  }
+  check(front>=4,'prism: missing mapped glass on the wide face of the raised overhang');
 }
 
 function audit(sdk) {
