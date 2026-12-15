@@ -442,6 +442,37 @@ function checkGlazing(root,x,y,z,dir) {
 }
 
 function verifyPrism(sdk,o) {
+  // The two legs use equal pitches and seeds. Test the cache on a second,
+  // differently placed volume, as a single detached study cannot reveal it.
+  const wall=glazedHit(o,0,9,25,new V(0,0,-1));
+  try {
+    const sibling=sdk.prism([5,16,-14,-4,0],[2,13,-11,-1,32],5,2);
+    const second=glazedHit(sibling,10,9,25,new V(0,0,-1));
+    check(wall && second && surface(second)===surface(wall),
+          'prism: use the same glazed material for the same seed and pitch on both legs.');
+  } catch(err) {check(false,'prism: second leg cache hit failed. '+err.message);}
+  const glassMap=wall && surface(wall).map?.image;
+  if(glassMap?.getContext){
+    // Compare each diagonal to parallel samples eight pixels to either side.
+    // Vertical and horizontal window mullions average out over the full width.
+    const {width:w,height:h}=glassMap,rgba=glassMap.getContext('2d').getImageData(0,0,w,h).data;
+    const peaks=[];
+    for(const sign of [-1,1]){
+      let peak=0;
+      for(let top=10;top<h-w-10;top+=2){
+        let sum=0,n=0;
+        for(let x=10;x<w-10;x+=7){
+          const y=top+(sign>0?x:w-1-x),i=(w*y+x)*4+1;
+          sum+=(rgba[i-32]+rgba[i+32])/2-rgba[i]; n++;
+        }
+        peak=Math.max(peak,sum/n);
+      }
+      peaks.push(+peak.toFixed(2));
+    }
+    state.diagrid=peaks;
+    check(peaks.every(v=>v>12),'prism: weak or missing diagonal family. Contrast scores '+peaks+
+      '. Draw each line across the full canvas from X=0 to X=width. The canvas clips automatically. Never discard descending segments.');
+  }
   const corners=[[-1.97,-6.97],[11.97,-6.97],[11.97,2.97],[-1.97,2.97]];
   const heights=corners.map(([x,z])=>shoot(o,x,55,z)?.point.y??NaN);
   state.prismTop=heights.map(y=>Number.isFinite(y)?+y.toFixed(2):'gap');

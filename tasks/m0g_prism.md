@@ -1,5 +1,9 @@
 # Study 07 · Glazed slanted volume
 
+## Existing file repair
+
+If prism.js exists, keep the verified geometry, corner heights and UVs intact. Start todo_write and read_file prism.js. Use edit_file for these two repairs only. Reusing a pitch and seed throws a ReferenceError. The cache read has a misspelled variable name. Also only one diagonal family is visible. Remove manual clipping and the conditional skip. The canvas clips automatically. For BOTH slopes use the full horizontal range from X=0 to X=canvas width every time. Preserve the existing intercept range and graphite and silver strokes. Run inspect_page again, check the second instance and both measured diagonal contrasts, finish briefly.
+
 Create only product/vendor/arch/prism.js. One named export prism(lower,upper,spacing=5,seed=1) returns a single closed Mesh. Import 'three' and the named export glass from './glass.js'. First todo_write, list_dir product/vendor/arch, write_file once, then inspect_page without arguments. Aim for 1200 to 1600 tokens. Correct defects by edit_file and finish briefly.
 
 ## Stock closed box, no new faces
