@@ -17,7 +17,7 @@ from pathlib import Path
 from harness.tracer import real_monotonic
 
 SDK_STUDIES = {"0a": "roof", "0b": "bridge", "0c": "glass", "0d": "tower",
-               "0e": "lattice", "0f": "membrane"}
+               "0e": "lattice", "0f": "membrane", "0g": "prism"}
 
 
 class SandboxError(PermissionError):

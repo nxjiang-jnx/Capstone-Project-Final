@@ -1,18 +1,24 @@
 # M3a · The three-dimensional CCTV loop
 
-Build the CCTV Headquarters first. It must stand up to an isolated close shot from the southeast, not just a distant silhouette. Start with todo_write. Read the district registration in product/js/main.js. Write product/js/landmarks/cbd.js plus a separate cctv.js with named builder. Register the district as cbd, with its actual group in window.__landmarks.cbd. Name the entire loop group cctv_hq. Other towers, street life and the interchange follow later.
+Assemble the CCTV Headquarters in isolation, viewed from the southeast. Start todo_write, read the registration in product/js/main.js. Create product/js/landmarks/cbd.js plus a compact cctv.js builder. Register the district as cbd, with the actual group in window.__landmarks.cbd. Name the entire loop group cctv_hq. Other towers, street life and the interchange follow later.
 
-## Grounded form
+The [OMA design](https://www.oma.com/projects/cctv-headquarters) cantilevers 75 m. The [two legs are unequal](https://www.istructe.org/structural-awards/projects/2013/china-central-television-new-headquarters/), 234 m and 194 m high. The closed circuit steps out in depth and sideways. The near shaft rises on the left to continue to the right above a very large opening of sky. A folded vertical return of the cantilever heads back to the upper right leg. The lower podium connects the feet on the opposite side.
 
-The [OMA design](https://www.oma.com/projects/cctv-headquarters) cantilevers 75 m. The [two legs are unequal](https://www.istructe.org/structural-awards/projects/2013/china-central-television-new-headquarters/), 234 m and 194 m high. The closed circuit steps out in depth as well as sideways. Its silhouette reads as a gravity-defying angular ribbon, with a very large clean opening of sky between inward leaning legs. Make this from custom closed faceted prisms and the verified glass material. The rounded tower primitive is inappropriate here.
+## Four pieces of a single silver loop
 
-* Model space x east, z south (camera on +Z). Center the podium at world (55,0,-31). Spread roughly 32 across x and 28 across z, overall height 47. Two broad, sharply cornered skewed office shafts, ash-silver blue reflective curtain walls. Left shaft at west-south, right shaft at east-north. Keep the legs well separated visually. Their vertical corner lines lean visibly inward around 6° on two axes, some 4 to 5 units between ground and roof, never to the point of touching or crossing. Base plaza and low connected L-plan dark podium, no solid wall between upper legs.
-* A very bold angular upper cantilever connects the tower tops, taking a right-angle turn OUT towards the viewer. The overhang projects over the empty plaza. A deep visible dark metallic soffit with occasional glazed apertures and a few warm lights. Maintain a continuous sculpted surface through this elbow without seams, gaps, floating boxes, disconnected ends or protruding bracing. Shape the upper profile subtly according to the unequal tower heights. Preserve an obvious opening through the middle from both .48 and .55.
-* For projected layout, consider the two street-facing facades. One rises on the left to continue to the right above the void. The folded vertical return of the cantilever then heads back to the upper right leg. The lower podium connects the feet on the opposite side. Homogeneous silver-grey glass continuity over the bends, separate dark roof caps, no windows on horizontal planes.
+Set the local origin of the assembly at world (55,0,-31), +Z towards the camera. Use ONLY prism(lower,upper,spacing,seed) from arch_sdk for the two slanted legs and the cantilever. It returns a ready-to-use closed Object3D including sharp corners, silvery reflective curtain walls, metal caps, dark underside, window lights and a graphite diagrid. Use the same seed on all four. No hand-designed vertices, struts, new facade maps or duplicate beams.
 
-## Structure
+Each row below supplies the local lower and upper sections, then the diagrid pitch. Each section consists of minX, maxX, minZ, maxZ and elevation. The last entry can be a single number or four corner heights in NW, NE, SE, SW order. NW is (minX,minZ). Use exactly these joined dimensions, measured in design units. No extra scaling or rotations.
 
-* The diagonal dark graphite diagrid is the signature. Fitted thin beams confined to the faces, with visibly tighter diamond spacing around the elbow and the transfer zones at the base and thinner spacing along the shafts. Maintain alignment across the overhang. Clip the grid to the actual quadrilaterals, interpolate both endpoints on each face, do not draw past the corners. Batch steel lines into one or a few meshes or instanced beams. No neon lights outlining the building. Avoid z-fighting.
-* The glass(cols,rows,seed) material from 'arch_sdk' includes the restrained emissive mask. Set realistic window scale per surface. Facade coordinates horizontal and vertical in local face space. Add a little metallic sky reflection, fine dark vertical corner strips, low-key entry, a few small planted terraces and a cool cast in the shadow. The impression is of a continuous reflective ell, not two towers with flat end caps.
+| Volume | Lower section | Upper section | Pitch |
+| --- | --- | --- | ---: |
+| West leg | [-16.5,-5.5,3.7,13.7,0] | [-13.3,-2.3,0.5,10.5,32] | 5.4 |
+| East leg | [6.5,16.5,-14.2,-4.2,0] | [3.3,13.3,-11,-1,32] | 5.4 |
+| Front overhang | [-13.3,13.3,0.5,10.5,32] | [-11.8,12.3,-0.5,9.5,[47,44,44,47]] | 3.5 |
+| Folded return | [3.3,13.3,-11,0.5,32] | [2.3,12.3,-10,-0.5,[40.245,39,44,45.245]] | 3.5 |
 
-One file per response, no long comments. Inspect positions [.48,.55], then .48 in day. The surrounding plot is deliberately awaiting the next district stage. Correct any issues in silhouette, diagrid, joints, lighting or camera, then finish briefly for automatic acceptance.
+## Forecourt and night
+
+Connect the feet with an L-shaped podium no taller than 5 on the rear and west edges, garden roofs and a recessed entrance. A shaded plaza and a few planted terraces establish scale. Keep a clear central void from y=6 to 31. Glazed apertures and a few warm lamps may catch the underside, enough to show depth. Avoid oversaturated neon and glowing outlines. Use existing atmosphere hooks.
+
+One file per response. Inspect positions [.48,.55], then .48 in day. Check uninterrupted sky through the angled legs, silhouette, diagrid, lighting, camera framing and joins. Keep the surrounding plot free for the later district. Resolve defects and finish briefly for automatic acceptance.

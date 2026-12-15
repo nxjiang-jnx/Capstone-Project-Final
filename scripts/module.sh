@@ -3,7 +3,7 @@
 set -euo pipefail
 root=$(git rev-parse --show-toplevel)
 cd "$root"
-stage=${1:?Usage: scripts/module.sh 0a..0f,0..5 [additional module requirements]}
+stage=${1:?Usage: scripts/module.sh 0a..0g,0..5 [additional module requirements]}
 case "$stage" in
   0a) name=roof ;;
   0b) name=bridge ;;
@@ -11,6 +11,7 @@ case "$stage" in
   0d) name=tower ;;
   0e) name=lattice ;;
   0f) name=membrane ;;
+  0g) name=prism ;;
   0) name=sdk ;;
   1) name=foundation ;;
   2a) name=taihe ;;
@@ -34,6 +35,8 @@ module=m${stage}-${name//_/-}
 case "$stage" in
   0b) "$python" tasks/verify_m0a.py ;;
   0d) "$python" tasks/verify_m0c.py ;;
+  0)  # Bootstrap the skewed facade study for existing six-part build sequences.
+      if [[ ! -f product/vendor/arch/prism.js ]]; then bash scripts/module.sh 0g; fi ;;
   1)  "$python" tasks/verify_m0.py ;;
 esac
 if [[ -z ${HARNESS_SERVER_PID:-} ]]; then

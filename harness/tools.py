@@ -188,7 +188,9 @@ class ToolRegistry:
                 "tower": "A sealed leaning glass loft with a deliberate waist and flared crown",
                 "lattice": "An open steel stadium shell with an empty oculus and a saddle rim",
                 "membrane": "A flat sample of an inflated blue ETFE cell membrane",
-            }.get(mode, "Six separate architectural samples")
+                "prism": ("One angular sheared glass office volume with a deliberately sloped roof. "
+                          "Check closed solid faces and a fitted graphite diagrid clipped to the facade"),
+            }.get(mode, "Seven separate architectural samples")
             review_focus = f"{subject} in a neutral test gallery. Judge this component alone. No surroundings or building bodies expected."
         res = inspect_web_page(
             self.sandbox.writable_dirs[0],

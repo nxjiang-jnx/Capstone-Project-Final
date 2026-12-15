@@ -6,7 +6,7 @@ Build the running Three.js exhibition foundation, a complete urban setting ready
 
 * product/index.html UTF-8 zh-CN, responsive, title 京华三维 · 北京地标建筑群 3D 漫游. Inline data favicon. Local import map for three → ./vendor/three.module.min.js, three/addons/ → ./vendor/, arch_sdk → ./vendor/arch_sdk.js. Load css/style.css and ES module js/main.js. Fixed #canvas-wrap, scroll height 850vh via #scroll-track. Simple quiet brand and hairline #progress-fill indicator, leave the rest for M5. No rendered text on canvas. No external requests.
 * product/css/style.css full viewport canvas, zero margins, no overflow X, subtle cream typography over translucent graduated edge shading. Decorative layers must not block interaction. Mobile full viewport and native vertical swipe.
-* product/js/geo_kit.js barrel of the six public arch_sdk functions, common local helpers for marble paving via fine deterministic sRGB CanvasTexture, instancing repeated objects, and a seeded RNG. Reuse the tested components. No duplication of the SDK.
+* product/js/geo_kit.js barrel of the seven public arch_sdk functions, common local helpers for marble paving via fine deterministic sRGB CanvasTexture, instancing repeated objects, and a seeded RNG. Reuse the tested components. No duplication of the SDK.
 
 ## 2 · Film lighting
 
@@ -19,7 +19,7 @@ Natural dusk default. Blue upper twilight fading through muted pink to pale warm
 product/js/urban_base.js. Dense real city fabric to a hazy horizon. Seeded procedural ground and architecture. Ground extends beyond fog with no visible cut edge. Occupied roofs and dark glass, muted concrete, graphite, sandstone and dusty slate. Central axis along x=0, Chang'an east-west z=12. Emphasize with broad divided tree-lined boulevards, medians and amber street lighting, not neon lines. Fine continuous road grid, sidewalks, lane markings and crossings via large canvas ground map. Patchy parks, tree alleys and some animated traffic. Tiny warm windows and car lights at night. Occlusion shadows beneath buildings. No empty square plain. Keep the skyline delicate and low near the center.
 
 * Align 1400+ instanced textured low and mid-rise buildings to street blocks. Mix groups of courtyard slabs and high-rises at different scales. Recessed roof parapets or rooftop plant. Use a dedicated lightweight shared material atlas of fine windows with separate untextured roofs. No rainbow noise or white cubes. Use material instancing and sRGB, mipmaps and anisotropy. Far skyline fades into the layered haze. No bare grid voids or artificial random sky needles.
-* Leave three landscaped plots empty of buildings, streets through buildings and trees for later stages. Palace x -55..55 z 21..123. CBD x 38..136 z -66..21. Olympic x -132..-29 z -106..-12. Keep buildings low near the plots and key sightlines, especially x 43..132 z 22..115, x -130..-28 z -11..52. Max height 6 there. Keep all close camera positions clear.
+* Leave three landscaped plots empty of buildings, streets through buildings and trees for later stages. Palace x -55..55 z 21..134. CBD x 38..136 z -66..21. Olympic x -132..-29 z -106..-12. Keep buildings low near the plots and key sightlines, especially x 43..132 z 22..115, x -130..-28 z -11..52. Max height 6 there. Keep all close camera positions clear.
 
 ## 4 · Cinematography and integration
 

@@ -9,7 +9,7 @@
   h1 {margin:0; font-size:18px; font-weight:500; letter-spacing: .02em}
   header span {color:#b2c6ce; font-size:12px; letter-spacing:.15em}
   canvas {display:block; position:fixed; inset:0; z-index:-1}
-  main {height:92vh; display:grid; grid-template-columns:repeat(3,1fr); grid-template-rows:repeat(2,1fr);
+  main {height:92vh; display:grid; grid-template-columns:repeat(4,1fr); grid-template-rows:repeat(2,1fr);
         padding:0 1.3vw 1.3vw; gap:1.1vw}
   section {display:flex; flex-direction:column; min-height:0}
   figure {flex:1; margin:0; min-height:0}
@@ -19,7 +19,7 @@
 <script type="importmap">
 {"imports":{"three":"./vendor/three.module.min.js"}}
 </script>
-<header><h1>Architectural studies &nbsp; / &nbsp; 06</h1><span></span></header>
+<header><h1>Architectural studies &nbsp; / &nbsp; 07</h1><span></span></header>
 <main></main>
 <script type="module">
 import * as T from 'three';
@@ -27,7 +27,7 @@ import * as T from 'three';
 // A read-only test fixture. Never load the site's viewer, lights or application code.
 const detail = new URLSearchParams(location.search).get('view') === 'detail';
 const part = new URLSearchParams(location.search).get('mode');
-const components = ['roof','tower','lattice','bridge','glass','membrane'];
+const components = ['roof','tower','lattice','bridge','glass','membrane','prism'];
 if (part && !components.includes(part)) throw Error('Invalid study');
 if (part) {
   document.querySelector('main').style.gridTemplate = '1fr / 1fr';
@@ -241,6 +241,31 @@ function verifyTower(o) {
   check(facade?.uv && surface(facade)?.map?.isTexture, 'tower: facade needs a mapped glass surface');
 }
 
+function verifyPrism(sdk,o) {
+  const under=shoot(o,0,-10,0,up);
+  check(under && Math.abs(under.point.y)<.1 && !surface(under).map,
+        'prism: seal underside at ground with metal');
+  for (const x of [0,5,10]) {
+    const top=shoot(o,x,50,-2);
+    const expected=35-3*(x+2)/14;
+    check(top && Math.abs(top.point.y-expected)<.12 && !surface(top).map,
+          'prism: roof at x='+x+' should be plain metal at y='+expected.toFixed(2));
+  }
+  let glazed=0;
+  for (const y of [2.1,8.2,15.7,25.4,31.3]) {
+    const left=shoot(o,-40,y,-.9,alongX),right=shoot(o,40,y,-.9,new V(-1,0,0));
+    check(left && right && Math.abs(left.point.x+7-5*y/35)<.32 && Math.abs(right.point.x-7-5*y/32)<.32,
+          'prism: vertical sections do not follow the specified shear at y='+y);
+    for(const hit of [left,right]) if(hit?.uv && surface(hit)?.map?.isTexture) glazed++;
+  }
+  check(glazed>=6,'prism: missing glazed facade UVs behind the diagrid');
+  const overhang=sdk.prism([-8,15,-7,6,24],[-7,14,-8,5,[38,34,34,38]],3,11);
+  overhang.updateMatrixWorld(true);
+  const bottom=shoot(overhang,1,0,0,up),lid=shoot(overhang,1,60,0);
+  check(bottom && Math.abs(bottom.point.y-24)<.1 && lid && Math.abs(lid.point.y-36.48)<.12,
+        'prism: elevated specimen needs a soffit at y=24 and an inclined roof, no recentering');
+}
+
 function audit(sdk) {
   const names=part ? [part] : components;
   check(Object.keys(sdk).sort().join() === [...names].sort().join(),
@@ -248,7 +273,8 @@ function audit(sdk) {
   const make={
     roof:()=>sdk.roof(35,21,6), tower:()=>sdk.tower(16,13,48,.65,.9,6,-3,7),
     lattice:()=>sdk.lattice(18,22,16.5), bridge:()=>sdk.bridge(5,15,2.3),
-    glass:()=>sdk.glass(32,72,7), membrane:()=>sdk.membrane()
+    glass:()=>sdk.glass(32,72,7), membrane:()=>sdk.membrane(),
+    prism:()=>sdk.prism([-7,7,-5,5,0],[-2,12,-7,3,[35,32,32,35]],5,2)
   };
   for (const name of names) {
     try {
@@ -264,6 +290,7 @@ function audit(sdk) {
       verifyScaling(sdk,name);
       if (name==='roof') verifyRoof(o);
       if (name==='tower') verifyTower(o);
+      if (name==='prism') verifyPrism(sdk,o);
       if (name==='lattice') {
         check(tris>=300 && tris<100000,'lattice: check steel band density and budget, got '+tris+' triangles');
         check(!shoot(o,0,40,0),'lattice: center oculus must be open');
@@ -296,11 +323,13 @@ function renderGallery() {
     tower:[[.65,.32,1],[-.75,.86,1]],
     lattice:[[.85,.6,1],[-.25,1.8,1]],
     bridge:[[1,.44,.58],[1,.1,-.17]],
-    glass:[[0,0,1],[.6,.25,1]], membrane:[[0,0,1],[-.55,.3,1]]};
-  const titles=['Glazed hip roof','Tapered tower','Stadium lattice','Marble bridge','Curtain wall','ETFE membrane'];
+    glass:[[0,0,1],[.6,.25,1]], membrane:[[0,0,1],[-.55,.3,1]],
+    prism:[[.4,.24,1],[-.8,.95,1]]};
+  const titles=['Glazed hip roof','Tapered tower','Stadium lattice','Marble bridge','Curtain wall','ETFE membrane','Diagrid prism'];
   for (const [index,name] of Object.keys(angles).entries()) {
     if (part && name!==part) continue;
     const tile=document.createElement('section');
+    if (!part && name==='roof') tile.style.gridColumn='span 2';
     tile.innerHTML='<figure></figure><footer><small>0'+(index+1)+'</small>'+titles[index]+'</footer>';
     document.querySelector('main').append(tile);
     const o=objects[name];
