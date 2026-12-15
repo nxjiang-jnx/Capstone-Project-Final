@@ -200,20 +200,26 @@ class ToolRegistry:
             views=views,
             mode=mode,
         )
+        # The reviewer can diagnose a visibly broken assembly even when ray
+        # tests fail. A browser crash or a missing specimen has no useful view.
+        can_review = res.get("ok") and bool(res.get("screenshots"))
         if entry == "sdk_gallery.html":
+            can_review = can_review and (res.get("total_triangles") or 0) > 0
             problems = [err for view in res.get("views", {}).values()
                         for err in (view.get("app_state") or {}).get("errors", [])]
             if problems:
                 res = {"geometry_errors": list(dict.fromkeys(problems)), **res, "ok": False}
+        if not res.get("ok"):
+            self.reviewed = False
         should_vlm = self.auto_vlm_review if vlm_review is None else bool(vlm_review)
-        if should_vlm and self.vlm_critic is not None and res.get("ok") and res.get("screenshots"):
+        if should_vlm and self.vlm_critic is not None and can_review:
             critique = self.vlm_critic.review(
                 res["screenshots"],
                 step=self.current_step,
                 focus=review_focus,
                 geo_summary=res,
             )
-            self.reviewed = bool(critique.get("ok") and critique.get("passed"))
+            self.reviewed = bool(res.get("ok") and critique.get("ok") and critique.get("passed"))
             res = {"vlm_review": critique, **res}
             if critique.get("ok") and not critique.get("passed"):
                 res.setdefault("warnings", []).append(

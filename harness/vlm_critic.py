@@ -121,6 +121,10 @@ class VLMVisualCritic:
                 },
             }
             intro_lines.append(f"Geometric telemetry: {json.dumps(compact_geo, ensure_ascii=False)}")
+            if geo_summary.get("geometry_errors"):
+                issues = json.dumps(geo_summary["geometry_errors"], ensure_ascii=False)
+                intro_lines.append("Geometry probes failed. Compare the two views and identify the "
+                                   "most likely underlying cause of these failures: " + issues[:1200])
 
         user_content: list[dict[str, Any]] = [{"type": "text", "text": "\n".join(intro_lines)}]
         for p in paths:

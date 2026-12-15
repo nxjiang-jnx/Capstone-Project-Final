@@ -8,6 +8,7 @@ import sys
 import tempfile
 import threading
 import unittest
+from unittest.mock import Mock, patch
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -20,6 +21,7 @@ from harness.llm_client import OpenAIStreamClient
 from harness.prompts_3d import BUILDER_3D_SYSTEM_PROMPT
 from harness.sandbox import SandboxError, WorkspaceSandbox
 from harness.tracer import TraceLogger
+from harness.tools import ToolRegistry
 from harness.vlm_critic import VLMVisualCritic
 
 
@@ -64,6 +66,29 @@ class _MockVLMHandler(BaseHTTPRequestHandler):
 
 
 class ThreeDHarnessTest(unittest.TestCase):
+    def test_failed_geometry_still_gets_visual_feedback_but_cannot_pass(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            sandbox = WorkspaceSandbox(tmp, allow_sdk=True, sdk_part="roof")
+            critic = Mock()
+            critic.review.return_value = {"ok": True, "passed": True}
+            registry = ToolRegistry(sandbox, vlm_critic=critic, auto_vlm_review=True)
+            rendered = {"ok": True, "total_triangles": 300,
+                        "screenshots": ["render.png"],
+                        "views": {"gallery": {"app_state": {"errors": ["open seam"]}}}}
+            with patch("harness.tools.inspect_web_page", return_value=rendered):
+                report, rc, _, _ = registry.execute("inspect_page", {})
+                self.assertEqual(rc, 1)
+                self.assertEqual(json.loads(report)["geometry_errors"], ["open seam"])
+                self.assertFalse(registry.reviewed)
+                self.assertEqual(critic.review.call_args.kwargs["geo_summary"]["geometry_errors"], ["open seam"])
+                rendered["total_triangles"] = 0
+                registry.execute("inspect_page", {})
+                self.assertEqual(critic.review.call_count, 1)
+                rendered["total_triangles"] = 300
+                rendered["views"]["gallery"]["app_state"]["errors"].clear()
+                self.assertEqual(registry.execute("inspect_page", {})[1], 0)
+                self.assertTrue(registry.reviewed)
+
     def test_vendor_dir_is_read_only_in_sandbox(self):
         with tempfile.TemporaryDirectory() as tmp:
             ws = Path(tmp)
