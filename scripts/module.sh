@@ -43,6 +43,7 @@ case "$stage" in
   0b) "$python" tasks/verify_m0a.py ;;
   0d) "$python" tasks/verify_m0c.py ;;
   0)  "$python" tasks/verify_m0b.py
+      "$python" tasks/verify_m0d.py
       # Bootstrap the skewed facade study for existing six-part build sequences.
       if [[ ! -f product/vendor/arch/prism.js ]]; then bash scripts/module.sh 0g; fi ;;
   1)  "$python" tasks/verify_m0.py ;;
