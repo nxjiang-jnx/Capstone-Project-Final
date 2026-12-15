@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+import math
 import sys
 from pathlib import Path
 
@@ -20,7 +22,9 @@ def main() -> int:
         if "three" in html.lower() and "cdn" in html.lower():
             errors.append("External CDN reference detected in product/index.html; must use local ./vendor/.")
 
-    res = run_inspect("m1", positions=[0.0, 0.5, 1.0], views=["overview"])
+    route = json.loads((Path(__file__).parent / "specs/route.json").read_text(encoding="utf-8"))
+    anchors = {round(100*p): (xyz, target, fov) for p, xyz, target, fov in route["keys"]}
+    res = run_inspect("m1", positions=[0, .25, .48, .5, .55, .82, 1], views=["overview"])
     assert_base_health(res, errors)
     for tag, frame in res.get("views", {}).items():
         state = frame.get("app_state") or {}
@@ -28,6 +32,18 @@ def main() -> int:
             errors.append(f"{tag}: missing progress or chapter")
         elif tag.startswith("p") and abs(state["progress"] - int(tag[1:])/100) > .005:
             errors.append(f"{tag}: URL did not snap to the requested progress")
+        key = int(tag[1:]) if tag.startswith("p") else 0
+        if key in anchors:
+            xyz, target, fov = anchors[key]
+            measured = frame.get("camera") or {}
+            for attr, expected in [("position", xyz), ("target", target)]:
+                vector = measured.get(attr) or []
+                if (len(vector) != 3 or not all(isinstance(x, (int, float)) and math.isfinite(x) for x in vector)
+                        or math.dist(vector, expected) > 1):
+                    errors.append(f"{tag}: expected camera {attr} near {expected}, got {vector}. "
+                                  "Interpolate within the nonuniform progress intervals in route.json.")
+            if abs((measured.get("fov") or 0) - fov) > 1:
+                errors.append(f"{tag}: expected vertical field of view {fov}, got {measured.get('fov')}")
         perf = frame.get("performance") or {}
         if not perf.get("renderedFrames") or not perf.get("drawCalls"):
             errors.append(f"{tag}: no continuous rendering detected via window.__renderer")

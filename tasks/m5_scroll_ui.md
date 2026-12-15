@@ -1,42 +1,34 @@
-# Module 5: Cinematic Scroll Camera, Editorial Chapter UI, Atmosphere Switcher & Interactive Polish (`m5-scroll-ui`)
+# M5 · 京华漫游
 
-## Objective
-Complete the interactive 3D scroll-driven website experience by upgrading `product/index.html`, `product/css/style.css`, `product/js/main.js` (and optional `product/js/ui.js`) into a **deliverable, gallery-grade architectural showcase** connecting all 3 reconstructed Beijing landmark clusters.
+Complete the public-facing interactive exhibition. Keep all three landmark districts, the atmosphere, the real camera path with all its intermediate shots and the public window API. Start todo_write and batch read product/index.html, css/style.css and js/main.js under product, then read only the relevant tour hooks. One file per response. Add js/ui.js for the controls and presentation. Reuse the existing RAF, camera, renderer and controls.
 
-Before editing:
-1. Call `todo_write` with your implementation & verification plan.
-2. Read `tasks/specs/beijing_landmarks.json` (`camera_views` and `atmosphere_presets`), `tasks/guide_3d.md`, `product/index.html`, `product/css/style.css`, and `product/js/main.js`.
+## Visual direction
 
-## Requirements
-1. **Cinematic Scroll-Driven Camera Journey (`p ∈ [0, 1]`)**:
-   - Build smooth `THREE.CatmullRomCurve3` paths for both camera `position` and `lookAt` `target` passing cleanly through all 5 chapters in `beijing_landmarks.json`:
-     - `p = 0.00` (`overview`): **京华全景 · 古今中轴**
-     - `p = 0.25` (`forbidden_city`): **紫禁之巅 · 故宫太和殿**
-     - `p = 0.55` (`cbd`): **云端天际 · 国贸 CBD**
-     - `p = 0.82` (`olympic`): **双奥荣光 · 鸟巢与水立方**
-     - `p = 1.00` (`night`): **璀璨夜京 · 自由探索** (automatically smoothly blends atmosphere toward night glow as `p` approaches `1.0` unless the user manually locked a mode via button or `?mode=`!)
-   - Smoothly interpolate scroll input (`lerp`) during interactive browsing, while **immediately snapping** when initialized via `?p=` or `?view=` URL query parameters (so automated multi-position screenshots capture exact, settled framing!).
-   - Subtle **mouse parallax** (`±2.5` units horizontal / `±1.2` vertical smooth camera sway) when not in Free Orbit mode.
-2. **Editorial Architectural UI (Clean, Non-Obstructive, Glassmorphism)**:
-   - **Top Navigation Bar**:
-     - Brand mark: `京华三维 · BEIJING 3D`
-     - 5 clickable chapter navigation pills (`全景` / `故宫` / `国贸CBD` / `奥林匹克` / `夜京`) with active highlight syncing automatically with scroll progress `p`.
-     - **Atmosphere Switcher** buttons (`暮色` / `晴空` / `夜景`) calling `window.__app.setMode(mode)` with instant sky, fog, sun, and emissive updates!
-     - **Free Orbit Toggle** button (`自由环视`) enabling/disabling `OrbitControls` so visitors can freely rotate/zoom around any landmark.
-   - **Floating Chapter Narrative Card** (bottom-left or side glass card, compact max-width `~360px` so it NEVER blocks the center hero landmark!):
-     - Displays active chapter badge (`01 / 05`), Chinese & English title, architectural highlights, and real-world metric stats (e.g., 太和殿 35.05m / 中国尊 528m / 央视总部 234m / 鸟巢 69m / 水立方 177m).
-     - Smooth fade-in/slide transitions across chapters, with clear `data-chapter="<id>"` and `.active` state for automated DOM assertions.
-   - **Scroll Progress Indicator**: crisp golden top or right vertical progress bar (`#progress-fill`) synced accurately to `p ∈ [0, 1]`, plus a subtle live telemetry badge (`FPS` + current progress `%`).
-   - **3D Projected Landmark Labels**: subtle clickable floating pins projected from 3D world coordinates (`太和殿`, `中国尊`, `央视总部`, `鸟巢`, `水立方`, `奥林匹克塔`) that smoothly jump camera to that landmark when clicked and hide cleanly when behind the camera.
-   - **Smooth Loading Veil**: disappears smoothly once `window.__sceneReady === true`.
-3. **Full Verifier Contract**:
-   - Ensure `window.__app.getState()` accurately returns `{ progress, view, chapter, mode, orbitEnabled, target }`.
-   - Ensure `window.__landmarks` contains all three clusters (`forbidden_city`, `cbd`, `olympic`).
-   - Ensure zero console errors, zero page errors, zero 404s, stable FPS, and smooth window resize.
+The opening frame should look like an architectural film poster that comes alive. Use the whole window for the moving 3D city. Quiet, precisely aligned editorial type along the edges. Preserve negative space and the fine building silhouettes. A fine warm ivory and antique gold palette on a soft graduated ink shadow at the top and lower left. Contrast in bright daylight too. No big rectangles or frosted cards, blur panels, glowing buttons, emoji, artificial counters or marketing copy. Use only local resources.
 
-## Self-Verification
-Call `inspect_page` across:
-1. `positions: [0.0, 0.25, 0.55, 0.82, 1.0]` (full scroll journey in default dusk mode)
-2. `views: ["forbidden_city", "cbd", "olympic"]`, `mode: "day"` (verify daylight atmosphere)
-3. `views: ["overview", "cbd"]`, `mode: "night"` (verify glowing night skyline)
-Fix any visual, geometric, UI, or console defects until every check passes cleanly.
+* Top left a small original linear emblem of two upturned roof eaves in warm gold and the Chinese wordmark 京华漫游. Fine tracked BEIJING underneath or alongside. Top center five simple text links, a delicate animated short gold underline on the active link. Top right a compact light selector with elegant sun, horizon and crescent line icons and visible Chinese labels 晴空 暮色 夜景. A quiet thin outlined 自由环视 control with an orbit symbol. Keep the whole bar within about 70px of the top at 1280×720. All controls have accessible names, visible focus and polished hover feedback.
+* The chapter caption sits directly on the lower left of the scene with a soft shadow, inset about 4vw. A small gold chapter number and English eyebrow with a fine rule, a striking Chinese serif title, then one or two short lines of Chinese. Use Songti SC, STSong, Noto Serif CJK SC, SimSun, serif for titles. Use PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif for controls. Generous but subtle tracking. Large first title around 62px, other titles around 42px, body 15px. Max width 340px. Do not cover the central landmark. Fade with a subtle rise over 350ms. Only the current chapter can be visible and active.
+* Bottom right a restrained percentage and an animated scroll cue 滚动探索 with a fine vertical gold hairline over a dim track. A small play/pause control for 自动漫游 and an icon button for immersive viewing, clearly discoverable with titles. The chrome must feel like one composition. Suppress pins and captions via immersion, leave an unobtrusive way to restore controls. A brief loading veil with the same emblem, dismissed once the first frame is ready. No error text or technical dashboard on screen.
+* Mobile portrait at 390×844 needs a designed compact layout. Put chapter links in a slim second row if needed. Keep the titles smaller, readable against a bottom gradient. Only show icons for secondary controls if space is tight. Respect safe areas, 320px widths, short landscape screens, and reduced-motion preferences. Never cover the whole scene.
+
+## Five stops
+
+| p | id | link | title | eyebrow | caption |
+| ---: | --- | --- | --- | --- | --- |
+| 0 | overview | 全景 | 古今北京 | BEIJING | 沿着宫城的金顶向东，玻璃塔楼映出天光。再向北，两座奥运场馆隔轴相望。 |
+| .25 | forbidden_city | 故宫 | 故宫太和殿 | THE FORBIDDEN CITY | 三层汉白玉台基托起十一开间。抬头看，两重金色屋檐在四角向上舒展。 |
+| .55 | cbd | 国贸 | 国贸天际线 | CENTRAL BUSINESS DISTRICT | 528 米高的中国尊，轮廓取自古代礼器。旁边，两座斜塔在空中折转相接。 |
+| .82 | olympic | 奥林匹克 | 奥林匹克公园 | OLYMPIC GREEN | 鸟巢的银色钢梁交错穿行，水立方的蓝色气枕连成一片。一刚一柔，分列中轴两侧。 |
+| 1 | night | 夜京 | 华灯初上 | BEIJING AT NIGHT | 宫墙与楼宇次第亮起。开启自由环视，拖动转向，滚轮或双指缩放。 |
+
+## Interaction
+
+* Native scroll through 850vh with smooth time-based damping and subtle mouse parallax at rest. Snap immediately on ?p= or ?view=. Keep exact camera stops. Use actual document scrolling for navigation. A click on any chapter must settle in under two seconds even when rendering slowly. Exit orbit on chapter change, update the scroll position, highlight, lighting and narrative together. Preserve progress on resize. Do not register competing scroll handlers.
+* Each of five working buttons has data-nav equal to the exact id above. Current one has .active and aria-current. Each of five real caption elements has data-chapter equal to its id. Exactly one has .active. The visible #progress-fill inside its track must physically fill a fraction p of the track height or width. Modes have data-mode equal to day, dusk or night. A choice visibly changes the city and locks the mode, otherwise blend to night at the end. #orbit-toggle activates actual OrbitControls with mouse drag, wheel, touch rotate and pinch. Disable page scroll only in free orbit. Restore normal scrolling on exit. Mobile menu id #menu-toggle if needed.
+* Show restrained interactive gold points for the landmarks when visible in the overview and final chapter. Use the landmark group centers or peaks and camera projection. Short Chinese names on hover or focus. Hide behind-camera and colliding labels, avoid the header and captions. On click navigate to the corresponding shot. Keep the close shots clear.
+* Automatic tour advances the real scroll smoothly through the same path over roughly 80 seconds. Allow pause, replay and interruption by user scroll, touch, orbit or chapter choice. Offer a working hide/show control and Escape to exit immersion. Follow real frame timing. No fake FPS.
+* Preserve window.__app.getState() with actual progress, view, chapter, mode, orbitEnabled, target and measured fps. Preserve __renderer, __landmarks, __camera, __sceneReady. Zero console errors, no missing resources, one full-viewport WebGL canvas, no horizontal overflow.
+
+## Review
+
+Use inspect_page with positions [0,.25], then [.55,.82] and [1,.37]. Check actual screenshots for readability, title spacing, whole crowns and architectural focus. Inspect day and night modes. Repair defects with edit_file and recheck. The automatic verifier runs real scroll, wheel, navigation, hover, lighting changes, orbit drag, parallax and narrow-screen input. Give a brief final answer to trigger it.

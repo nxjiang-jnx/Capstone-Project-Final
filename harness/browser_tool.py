@@ -63,8 +63,8 @@ _IN_PAGE_PROBE_JS = """async () => {
     const roundArr = (arr) => arr.map(v => Math.round(Number(v) * 100) / 100);
     let camInfo = null;
     if (cam && cam.position) {
-        camInfo = { position: roundArr([cam.position.x, cam.position.y, cam.position.z]) };
-        if (appState && appState.target) camInfo.target = roundArr(appState.target);
+        camInfo = { position: roundArr([cam.position.x, cam.position.y, cam.position.z]), fov:cam.fov };
+        if (Array.isArray(appState?.target)) camInfo.target = roundArr(appState.target);
     }
 
     let totalMeshes = 0;
