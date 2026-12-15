@@ -1,6 +1,6 @@
 # Study 05 · Woven stadium structure
 
-Create only product/vendor/arch/lattice.js. Only named export lattice(rx,rz,h,count=64) returning a reusable Object3D. Use local Three.js r170 from 'three'. No lights, field, inner bowl or HTML. First todo_write and list_dir product/vendor. Then write_file, inspect_page without arguments, resolve defects, finish briefly.
+Rebuild only product/vendor/arch/lattice.js. Only named export lattice(rx,rz,h,count=64) returning a reusable Object3D. Use local Three.js r170 from 'three'. No lights, field, inner bowl or HTML. First todo_write, read just the first 28 lines for the existing section proportions. The previous implementation left over 1300 loose one-unit bars. Replace the file with ONE concise write_file following the continuous sweep design below. Retain the section profile. Use a single shared segment helper for every beam. Do not keep any of the old truss loops. Then inspect_page without arguments, resolve defects, finish briefly.
 
 Design a large stadium exoskeleton of irregular woven silver steel box girders. The inner red stadium and pitch will be added by a later module. The empty center and transparent air spaces between ribs are essential. Centered XZ, Y up, ground at 0, sample rx=18, rz=22 and h=16.5. Elliptical saddle top with high points on ±X (h), low points on ±Z (.65h). Gently battered oval walls flaring from .83 radius at ground to full radii at the rounded shoulder. Continue the steel over the roof towards a large oval oculus (roughly 53% of outer radii). Clear central opening.
 

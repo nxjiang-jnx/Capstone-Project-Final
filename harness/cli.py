@@ -73,7 +73,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.mode == "sdk":
         target = f"product/vendor/arch/{study}.js" if study else "product/vendor/arch_sdk.js"
         if (ws / target).is_file():
-            first = f"Start with todo_write and read_file {target}. Repair this existing file with small edit_file patches."
+            first = f"Start with todo_write and read_file {target}. Use small edit_file patches unless the task specifically requests a full replacement."
         else:
             first = ("Start with todo_write and list_dir of product/vendor. Use write_file once for the single "
                      "file, then small edit_file patches. Keep the first write below 5000 tokens.")
