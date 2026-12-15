@@ -94,6 +94,20 @@ class IsolationTest(unittest.TestCase):
             with self.subTest(path=path), self.assertRaises(SandboxError):
                 WorkspaceSandbox(self.root, writable_subdirs=(path,))
 
+    def test_one_sdk_part_at_a_time(self):
+        limited = WorkspaceSandbox(self.root, allow_sdk=True, sdk_part="roof")
+        roof = self.vendor / "arch/roof.js"
+        self.assertEqual(roof, limited.resolve_write_path(roof))
+        for path in [self.vendor / "arch/glass.js", self.vendor / "arch_sdk.js",
+                     self.product / "index.html", self.three]:
+            with self.assertRaises(SandboxError):
+                limited.resolve_write_path(path)
+        for part in ["../../outside", "three", "roof.js"]:
+            with self.assertRaises(SandboxError):
+                WorkspaceSandbox(self.root, allow_sdk=True, sdk_part=part)
+        with self.assertRaises(SandboxError):
+            WorkspaceSandbox(self.root, sdk_part="roof")
+
     def test_node_check_only_parses_the_requested_file(self):
         target = self.product / "test.js"
         target.write_text("require('fs').writeFileSync('edited', 'x')")

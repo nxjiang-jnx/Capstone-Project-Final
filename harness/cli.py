@@ -11,7 +11,7 @@ from pathlib import Path
 from harness.llm_client import OpenAIStreamClient
 from harness.loop import CodingAgentLoop, DEFAULT_SYSTEM_PROMPT, RunConfig
 from harness.prompts_3d import BUILDER_3D_SYSTEM_PROMPT
-from harness.sandbox import WorkspaceSandbox
+from harness.sandbox import SDK_STUDIES, WorkspaceSandbox
 from harness.tracer import TraceLogger
 
 
@@ -60,7 +60,8 @@ def main(argv: list[str] | None = None) -> int:
         model=args.model,
         enable_thinking=True if args.enable_thinking else False,
     )
-    sandbox = WorkspaceSandbox(ws, allow_sdk=args.mode == "sdk")
+    study = SDK_STUDIES.get(args.module.split("-")[0].removeprefix("m")) if args.mode == "sdk" else None
+    sandbox = WorkspaceSandbox(ws, allow_sdk=args.mode == "sdk", sdk_part=study)
     tracer = TraceLogger(args.traces_root or ws / "traces", run_id=run_id, module=args.module, base_url=client.base_url)
     cfg = RunConfig(
         module=args.module, max_steps=args.max_steps, max_tokens=args.max_tokens,
@@ -70,7 +71,14 @@ def main(argv: list[str] | None = None) -> int:
     )
     sys_prompt = BUILDER_3D_SYSTEM_PROMPT if args.mode == "3d" else DEFAULT_SYSTEM_PROMPT
     if args.mode == "sdk":
-        sys_prompt += "\nImplement the SDK from the supplied spec. inspect_page loads a read-only test gallery automatically."
+        sys_prompt += (
+            "\nImplement only the specified architecture study. You already have the full spec. "
+            "Start with todo_write and list_dir of product/vendor, then write_file. "
+            "Use one tool call per turn and keep every write below 5000 tokens. "
+            "Only after writing, inspect_page with no arguments loads two read-only gallery views and "
+            "returns a visual review and numerical app_state.errors. Fix defects via edit_file, then review again. "
+            "When clean give one brief final reply without tools to trigger acceptance."
+        )
     summary = CodingAgentLoop(
         client=client, sandbox=sandbox, tracer=tracer, config=cfg, system_prompt=sys_prompt,
     ).run("\n\n".join(parts))

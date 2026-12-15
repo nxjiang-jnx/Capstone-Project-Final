@@ -1,0 +1,7 @@
+# Study 06 · Pneumatic facade
+
+Create only product/vendor/arch/membrane.js. Only named export membrane() returns a local Three.js r170 MeshStandardMaterial. Import from 'three'. First todo_write and list_dir product/vendor. Then write_file, inspect_page without arguments, fix defects and finish briefly. No geometry, lights or HTML.
+
+Model a glowing translucent architectural cushion skin as seen from the outside at twilight. The gallery displays the material on a flat swatch under neutral light. Use high-resolution tileable sRGB canvas map and emissiveMap. About 9 by 9 cells across a 1024 square. Each cell a genuine convex irregular Voronoi polygon with clean shared edges, broad variation pentagons to hexagons, no holes. Generate by clipping a seed polygon against the bisector half-planes to near neighbors on a periodic jittered grid. Deterministic. No expensive per-pixel search. Make subtle seam coordinates available in material.userData as normalized edge pairs for later geometry and document the format.
+
+Deep azure and cobalt, restrained cyan-blue gradients within each inflated pillow, controlled sky highlights at upper left edges, deeper blue at recessed edges, fine pearl seam lines, subtle inside rim shadow. Bump relief and gloss calibrated for a glassy three-dimensional inflated surface. Restrained nonzero blue luminescence and gentle opacity illusion, opaque rendering. No harsh black gaps, no confetti. Mipmap with anisotropy. Return a material that can be reused on roof and side panels.

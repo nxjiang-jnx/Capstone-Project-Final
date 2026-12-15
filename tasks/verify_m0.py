@@ -15,7 +15,7 @@ BOUNDS = {
 }
 
 
-def validate(res):
+def validate(res, part=None):
     errors = []
     assert_base_health(res, errors)
     for view in ("gallery", "detail"):
@@ -25,13 +25,13 @@ def validate(res):
             errors.append(f"{view}: missing gallery audit")
             continue
         errors.extend(state["errors"])
-        if not state.get("roof"):
+        if part in (None, "roof") and not state.get("roof"):
             errors.append(f"{view}: missing roof raycast report")
         if not item.get("visual"):
             errors.append(f"{view}: install Pillow for visual checks")
     if (res.get("mean_inter_view_diff") or 0) < 2:
         errors.append("Missing or identical gallery and detail screenshots.")
-    for name in (*BOUNDS, "glass", "membrane"):
+    for name in ([part] if part else [*BOUNDS, "glass", "membrane"]):
         obj = (res.get("landmarks") or {}).get(name) or {}
         if not obj.get("mesh_count") or not obj.get("triangle_count"):
             errors.append(f"{name}: missing gallery specimen")
@@ -47,10 +47,10 @@ def validate(res):
     return list(dict.fromkeys(errors))
 
 
-def main():
-    res = inspect_web_page(PRODUCT_DIR, ROOT / "traces" / "verify_shots" / "m0",
-                           entry="sdk_gallery.html", views=["gallery", "detail"])
-    return finish_verify("m0-sdk", res, validate(res))
+def main(part=None):
+    res = inspect_web_page(PRODUCT_DIR, ROOT / "traces" / "verify_shots" / (part or "m0"),
+                           mode=part, entry="sdk_gallery.html", views=["gallery", "detail"])
+    return finish_verify(part or "m0-sdk", res, validate(res, part))
 
 
 if __name__ == "__main__":

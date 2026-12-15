@@ -177,7 +177,16 @@ class ToolRegistry:
         self.inspections += 1
         if getattr(self.sandbox, "allow_sdk", False):
             entry, views, positions = "sdk_gallery.html", ["gallery", "detail"], None
-            review_focus = "Standalone SDK test gallery. Review six sample objects only, no surroundings or building bodies expected. " + review_focus
+            mode = self.sandbox.sdk_part
+            subject = {
+                "roof": "A single glazed hip roof, with eave trim and attached ridges",
+                "bridge": "A freestanding arched marble footbridge",
+                "glass": "A flat sample of reflective, finely subdivided architectural glazing",
+                "tower": "A sealed leaning glass loft with a deliberate waist and flared crown",
+                "lattice": "An open steel stadium shell with an empty oculus and a saddle rim",
+                "membrane": "A flat sample of an inflated blue ETFE cell membrane",
+            }.get(mode, "Six separate architectural samples")
+            review_focus = f"{subject} in a neutral test gallery. Judge this component alone. No surroundings or building bodies expected."
         res = inspect_web_page(
             self.sandbox.writable_dirs[0],
             self.shots_dir / f"{self.current_step:04d}-{self.inspections:02d}",
@@ -186,6 +195,11 @@ class ToolRegistry:
             views=views,
             mode=mode,
         )
+        if entry == "sdk_gallery.html":
+            problems = [err for view in res.get("views", {}).values()
+                        for err in (view.get("app_state") or {}).get("errors", [])]
+            if problems:
+                res = {"geometry_errors": list(dict.fromkeys(problems)), **res, "ok": False}
         should_vlm = self.auto_vlm_review if vlm_review is None else bool(vlm_review)
         if should_vlm and self.vlm_critic is not None and res.get("ok") and res.get("screenshots"):
             critique = self.vlm_critic.review(

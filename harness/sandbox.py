@@ -16,6 +16,9 @@ from pathlib import Path
 
 from harness.tracer import real_monotonic
 
+SDK_STUDIES = {"0a": "roof", "0b": "bridge", "0c": "glass", "0d": "tower",
+               "0e": "lattice", "0f": "membrane"}
+
 
 class SandboxError(PermissionError):
     """Raised when an operation attempts to escape or mutate protected paths."""
@@ -39,9 +42,13 @@ class WorkspaceSandbox:
         cmd_timeout: int = 30,
         max_output_chars: int = 12000,
         allow_sdk: bool = False,
+        sdk_part: str | None = None,
     ) -> None:
         self.root_dir = Path(root_dir).resolve()
         self.allow_sdk = allow_sdk
+        if sdk_part is not None and (not allow_sdk or sdk_part not in SDK_STUDIES.values()):
+            raise SandboxError("Unknown or unauthorized SDK study")
+        self.sdk_part = sdk_part
         self.writable_dirs = [self.root_dir / sub for sub in writable_subdirs]
         for wdir in self.writable_dirs:
             if (wdir.resolve() != wdir or not wdir.is_relative_to(self.root_dir)
@@ -71,7 +78,11 @@ class WorkspaceSandbox:
         if resolved.exists() and (not resolved.is_file() or resolved.stat().st_nlink != 1):
             raise SandboxError(f"Write denied for non-regular or shared file: {path}")
         vendor_dir = self.root_dir / "product" / "vendor"
-        if resolved.is_relative_to(vendor_dir) and not (self.allow_sdk and resolved == vendor_dir / "arch_sdk.js"):
+        if self.allow_sdk:
+            permitted = vendor_dir / (f"arch/{self.sdk_part}.js" if self.sdk_part else "arch_sdk.js")
+            if resolved != permitted:
+                raise SandboxError(f"This study can write only {permitted.relative_to(self.root_dir)}")
+        elif resolved.is_relative_to(vendor_dir):
             raise SandboxError(f"Write denied for read-only vendor dir: {resolved}")
         if any(resolved.is_relative_to(wdir) for wdir in self.writable_dirs):
             return resolved

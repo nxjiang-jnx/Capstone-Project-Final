@@ -26,6 +26,13 @@ import * as T from 'three';
 
 // A read-only test fixture. Never load the site's viewer, lights or application code.
 const detail = new URLSearchParams(location.search).get('view') === 'detail';
+const part = new URLSearchParams(location.search).get('mode');
+const components = ['roof','tower','lattice','bridge','glass','membrane'];
+if (part && !components.includes(part)) throw Error('Invalid study');
+if (part) {
+  document.querySelector('main').style.gridTemplate = '1fr / 1fr';
+  document.querySelector('h1').textContent = 'Architectural study   /   '+part;
+}
 const state = {view: detail ? 'detail' : 'gallery', errors: []};
 const check = (ok, reason) => { if (!ok) state.errors.push(reason); };
 const V = T.Vector3;
@@ -150,7 +157,7 @@ function verifyTower(o) {
 }
 
 function audit(sdk) {
-  const names=['roof','tower','lattice','bridge','glass','membrane'];
+  const names=part ? [part] : components;
   check(Object.keys(sdk).sort().join() === [...names].sort().join(),
         'public exports must be '+names.join(', '));
   const make={
@@ -206,6 +213,7 @@ function renderGallery() {
     glass:[[0,0,1],[.6,.25,1]], membrane:[[0,0,1],[-.55,.3,1]]};
   const titles=['Glazed hip roof','Tapered tower','Stadium lattice','Marble bridge','Curtain wall','ETFE membrane'];
   for (const [index,name] of Object.keys(angles).entries()) {
+    if (part && name!==part) continue;
     const tile=document.createElement('section');
     tile.innerHTML='<figure></figure><footer><small>0'+(index+1)+'</small>'+titles[index]+'</footer>';
     document.querySelector('main').append(tile);
@@ -245,7 +253,7 @@ function renderGallery() {
 }
 
 try {
-  audit(await import('./vendor/arch_sdk.js'));
+  audit(await import(part ? './vendor/arch/'+part+'.js' : './vendor/arch_sdk.js'));
   renderGallery();
 } catch (e) {
   state.errors.push(e.message);

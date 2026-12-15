@@ -1,11 +1,12 @@
-# M0 · Generic architecture SDK · Three.js r170
-Make ONE reusable ES module product/vendor/arch_sdk.js via write_file. You have exclusive permission on this one file. Import from 'three'. No HTML, demos, external files or place names. First todo_write then implement. Use inspect_page (no args) to see the test gallery and VLM feedback. Finish when tests are clean. Keep it compact, one write (<6400 tokens). All exports below are named, positional numeric arguments. All objects local, centered X,Z, base y=0. Y up. Physically plausible material balance and precision are critical.
+# M0 · Architecture kit integration
 
-* roof(w,d,h): Object3D. A traditional Chinese glazed gold curved hip roof. FOUR watertight joined faces converging to a SHORT horizontal main ridge along X at y=h (~45% of width), triangular sides. Shared parametric edges, gracefully flying upturned corners, gently convex upward cross section (gentle at eave, steep at ridge), no holes. Use UV tiled amber/gold barrel tile ribs flowing DOWN slope, ochre shadows, fine horizontal seams, warm highlights. Smooth outward upward normals on each plane (check cross product y, flip indices if negative), DoubleSide safety. Same parametric curves for four raised diagonal hip ridges tightly conforming to roof and elegant central finials. Slim teal and gold fascia. No straight projecting poles.
-* glass(cols=32,rows=72,seed=1): MeshStandardMaterial, with own crisp 1024 px sRGB mapped curtain-wall facade and separate restrained emissiveMap. Photographic steel-blue gradient reflected sky and hazy silver bands, graphite spandrels, fine mullions. Realistic occupied office clusters with fine varied shades/blinds and subtle amber lights in 8–16% cells, rest reflective. No rainbow checkerboard. Deterministic. Roughness about .26.
-* tower(w,d,h,waist=1,crown=1,dx=0,dz=0,seed=1): Object3D smooth rounded rectangular loft with sealed dark untextured flat caps. Base w,d, tapers to waist factor at 55%, flares to crown factor at top, center linearly offset toward (dx,dz) for leaning towers. Vertical continuous evenly scaled facade UVs ON EACH FACE. Use glass calibrated to about one floor/unit. Graceful slender corner trim conforming precisely. No horizontal gaps.
-* lattice(rx,rz,h,count=64): Object3D. Architectural open stadium shell. Smooth elliptical saddle rising from y=0, top heights 0.67h..h, clear central elliptical oculus. Interwoven silver steel crisscross bands, varied angles, curved onto roof rim and anchored at bottom, restrained asymmetric webbing around entire circumference. Efficient, <100k triangles. No inner bowl.
-* membrane(): MeshStandardMaterial with luminous rich blue-aqua ETFE bubble skin. Canvas sRGB texture map + emissiveMap. Irregular centered convex Voronoi polygons, fine pale seams, subtle gradient highlights for inflated cells, glasslike, no black gaps.
-* bridge(w,length,rise): Object3D, marble pedestrian bridge along Z. Low arched deck with open underside, slender posts and handrails following profile on both sides. Feet y=0.
+The six independent architectural studies have passed their individual checks. First todo_write, then list_dir product/vendor/arch. Create only product/vendor/arch_sdk.js as a tiny ES module exposing exactly six named public exports via relative re-exports from the six files in the adjacent arch/ directory. Each file has a single named export matching its filename without .js. No default, no wrapper functions, no additional code. Use write_file once then inspect_page without arguments to re-test the full gallery from both angles, check errors and the VLM assessment. Give a brief final answer to trigger acceptance.
 
-Only these six functions are public. Round off small details, shadows on, reuse materials, ensure every surface is visible. Gallery neutral lighting and spacing are part of the read-only verifier. Focus only on the six primitives when reviewing.
+Public component contract, XZ centered at the base, Y up
+
+* roof(w,d,h) for glazed hip roofs measured to the main ridge
+* tower(w,d,h,waist=1,crown=1,dx=0,dz=0,seed=1) for rounded rectangular high rises
+* glass(cols=32,rows=72,seed=1) for reflective facades and separate office lighting
+* bridge(w,length,rise) along Z
+* lattice(rx,rz,h,count=64) for a saddle-shaped steel stadium shell
+* membrane() for pneumatic ETFE cushions

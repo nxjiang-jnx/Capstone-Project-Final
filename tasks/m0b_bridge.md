@@ -1,0 +1,7 @@
+# Study 02 · White stone arch
+
+Create only product/vendor/arch/bridge.js. Only named export bridge(w,length,rise), returning a reusable local Three.js r170 Object3D. Import from 'three'. First todo_write and list_dir product/vendor. Write this one study in one write_file. Then inspect_page without arguments, repair and give a short final answer once clean.
+
+Model a carved imperial white marble footbridge, aligned along Z and centered on X,Z, Y up. Study size (5,15,2.3), scalable to narrower sizes. Elegant shallow arch curving smoothly from grounded ends at y=0 to a deck top of y=rise at the center. Thick edge voussoirs, smooth darkened soffit. Real open arch under deck center, no blocking support there. Solid short stone abutments. Closed deck with correctly lit top and sides. Do not place the bridge on a plane.
+
+Credible proportions from above and from water level. Pale warm white marble, fine slab joints and restrained mottled texture, a central subtly decorated imperial pathway. Sculpted balustrade on both edges following the curve, open spaces between regularly spaced square posts with capstones and tiny carved finials. Handrails, lower panels, no floating beams. Continuous construction. No saturated colors, no lights, no surroundings. Cast & receive shadows. Group like materials, instance repeated elements. Target <16 draws and <9000 triangles. The gallery checks real dimensions, center rise and the arch opening.
