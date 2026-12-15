@@ -442,6 +442,12 @@ function checkGlazing(root,x,y,z,dir) {
 }
 
 function verifyPrism(sdk,o) {
+  const corners=[[-1.97,-6.97],[11.97,-6.97],[11.97,2.97],[-1.97,2.97]];
+  const heights=corners.map(([x,z])=>shoot(o,x,55,z)?.point.y??NaN);
+  state.prismTop=heights.map(y=>Number.isFinite(y)?+y.toFixed(2):'gap');
+  check(heights.every((v,i)=>Math.abs(v-[35,32,32,35][i])<.09),
+        'prism: measured NW, NE, SE, SW top heights '+state.prismTop.join(', ')+
+        '. Expected 35, 32, 32, 35. Use original X and Z signs to select the height from the array. The final coordinate is equal to the chosen bound, never less than the minimum.');
   // A single collapsed U coordinate can pass a simple "has texture" test
   // while stretching one column of pixels across the entire facade.
   const fromSouth=new V(0,0,-1),fromEast=new V(-1,0,0);
@@ -453,10 +459,17 @@ function verifyPrism(sdk,o) {
     check(a?.uv && b?.uv && Math.abs(a.uv.x-b.uv.x)>.17 && Math.abs(a.uv.y-b.uv.y)<.012,
           'prism: '+side+' face needs varying horizontal U and level V. Read the original BoxGeometry UVs before moving corners. The horizontal axis of an X-normal face is Z and vice versa.');
   }
+  if(pairs.every(([a,b])=>a?.uv && b?.uv)){
+    const [s,e]=pairs.map(([a,b])=>Math.abs(a.uv.x-b.uv.x));
+    check(Math.abs((s/7)/(e/6.2)-1)<.15,
+        'prism: unequal horizontal texture scale along X and Z. Use original normal.x to tell the sides apart. Vertex X magnitude is always 0.5.');
+  }
   for(const x of [-6.5,0,6.5]){
     const top=shoot(o,x+5,55,-2),bottom=shoot(o,x,-1,0,up);
-    check(top && bottom && Math.abs(top.point.y-(35-3*(x+7)/14))<.12 && Math.abs(bottom.point.y)<.1,
+    check(top && bottom && Math.abs(bottom.point.y)<.1,
           'prism: gap or fold at x='+x+'. Read the original position attribute for all 24 box vertices. Hardcoded corner tables give the wrong triangle order.');
+    if(top) check(Math.abs(top.point.y-(35-3*(x+7)/14))<.12,
+        'prism: roof height at x='+(x+5)+' is '+top.point.y.toFixed(2)+' but must be '+(35-3*(x+7)/14).toFixed(2));
   }
   const under=shoot(o,0,-10,0,up);
   check(under && Math.abs(under.point.y)<.1 && !surface(under).map,
