@@ -160,8 +160,8 @@ function verifyRoof(o) {
     }
   }
   state.roof.maxHipOffset=+worst.toFixed(2);
-  check(worst<1.35,'roof: detached hip trim, height above tile '+worst.toFixed(2)+' at x,z '+location+
-    '. Sweep the diagonal along the same curved edge as the tiled sides.');
+  check(worst<.70,'roof: detached hip trim, height above tile '+worst.toFixed(2)+' at x,z '+location+
+    '. For each hip sweep a CatmullRomCurve3 through all eleven corners at the listed End Y heights. A straight chord floats in midair.');
   check(hips>=32,'roof: diagonal slopes collapse to the eave instead of joining four pitched faces');
   for (const s of [-1,1]){
     const sideHeight=y(s*12.6,.4);
