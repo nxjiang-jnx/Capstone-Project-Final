@@ -47,7 +47,8 @@ case "$stage" in
       "$python" tasks/verify_m0e.py
       "$python" tasks/verify_m0f.py
       # Bootstrap the skewed facade study for existing six-part build sequences.
-      if [[ ! -f product/vendor/arch/prism.js ]]; then bash scripts/module.sh 0g; fi ;;
+      if [[ ! -f product/vendor/arch/prism.js ]]; then bash scripts/module.sh 0g; fi
+      "$python" tasks/verify_m0g.py ;;
   1)  "$python" tasks/verify_m0.py ;;
 esac
 if [[ -z ${HARNESS_SERVER_PID:-} ]]; then
