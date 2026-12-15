@@ -340,7 +340,19 @@ function audit(sdk) {
       const item=make[name]();
       const sample=name==='glass'||name==='membrane';
       if (sample) verifyMaterial(name,item);
-      const o=sample ? new T.Mesh(new T.PlaneGeometry(30,19).translate(0,9.5,0),item) : item;
+      let o=item;
+      if (sample) {
+        // Preserve texel proportions. The second angle shows a full-size crop
+        // of the middle floors, where the light mask is easier to judge.
+        const glass=name==='glass', zoom=glass && detail;
+        const height=zoom?10:glass?32:24;
+        const plane=new T.PlaneGeometry(glass?16:24,height).translate(0,height/2,0);
+        if(zoom) {
+          const uv=plane.attributes.uv;
+          for(let i=0;i<uv.count;i++) uv.setY(i,.5+(uv.getY(i)-.5)*10/32);
+        }
+        o=new T.Mesh(plane,item);
+      }
       if (!o?.isObject3D) throw Error('expected Object3D');
       objects[name]=o;
       scene.add(o);
@@ -411,7 +423,8 @@ function renderGallery() {
   key.position.set(8,14,9);
   const rim=new T.DirectionalLight(0xe4f3ff,1.35);
   rim.position.set(-7,10,-8);
-  scene.add(key,rim,new T.HemisphereLight(0xe3f0ff,0xcbc1ad,1.7));
+  const fill=new T.HemisphereLight(0xe3f0ff,0xcbc1ad,1.7);
+  scene.add(key,rim,fill);
   const angles={
     roof:[[.45,.55,1],[-.27,.22,1]],
     tower:[[.65,.32,1],[-.75,.86,1]],
@@ -428,6 +441,11 @@ function renderGallery() {
     document.querySelector('main').append(tile);
     const o=objects[name];
     if (!o) continue;
+    const dusk=detail && (name==='glass'||name==='membrane');
+    key.intensity=dusk ? .38 : 2.2;
+    rim.intensity=dusk ? .52 : 1.35;
+    fill.intensity=dusk ? .64 : 1.7;
+    scene.background.setHex(dusk?0x36475c:0xdce4e9);
     for (const obj of Object.values(objects)) obj.visible=(obj===o);
     const {left,bottom,width,height}=tile.firstChild.getBoundingClientRect();
     const rect=[left,innerHeight-bottom,width,height].map(Math.round);

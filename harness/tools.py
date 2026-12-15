@@ -186,10 +186,14 @@ class ToolRegistry:
                 "bridge": ("A shallow carved marble footbridge. Check for a single continuous walking "
                            "surface sloping to ground at both ends, a clear arch opening, and two visible "
                            "rows of posts and railings above the deck. No horizontal plate or barriers"),
-                "glass": "A flat sample of reflective, finely subdivided architectural glazing",
+                "glass": ("A flat curtain wall material sample, entire map in daylight then middle floors "
+                          "enlarged at dusk. Check for coherent reflections, fine mullions, credible interiors "
+                          "and sparse, restrained office lights without an overbright checkerboard"),
                 "tower": "A sealed leaning glass loft with a deliberate waist and flared crown",
                 "lattice": "An open steel stadium shell with an empty oculus and a saddle rim",
-                "membrane": "A flat sample of an inflated blue ETFE cell membrane",
+                "membrane": ("A flat material swatch of blue ETFE cushions. Daylight and then dusk. "
+                             "Check for pillowy, irregular translucent-looking cells with detailed edges "
+                             "and no dark holes or harsh glowing grid"),
                 "prism": ("One angular sheared glass office volume with a deliberately sloped roof. "
                           "Check closed solid faces and a fitted graphite diagrid clipped to the facade"),
             }.get(mode, "Seven separate architectural samples")
