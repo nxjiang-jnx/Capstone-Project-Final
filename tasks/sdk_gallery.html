@@ -367,6 +367,12 @@ function audit(sdk) {
           if(height>.65 && height<1.65) rails++;
         }
         check(rails>=8,'bridge: only '+rails+'/10 exposed handrail samples. Rails at X=±2.30 must rise .86 above the walking surface.');
+        let posts=0;
+        for (const x of [-2.3,2.3]) for(let z=-6.75;z<7;z+=1.5) {
+          const post=shoot(o,x,15,z), deck=shoot(o,.15,15,z);
+          if(post && deck && post.point.y-deck.point.y>=.985) posts++;
+        }
+        check(posts===20,'bridge: found '+posts+'/20 posts. Ten stations per side, from -6.75 to 6.75 every 1.50. Allocate all twenty posts and caps.');
         let uneven=0,prev;
         for(let i=-29;i<=29;i++) {
           const z=i*.25, edge=shoot(o,1.38,10,z), center=shoot(o,.12,10,z);
