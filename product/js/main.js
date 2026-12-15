@@ -111,13 +111,13 @@ let fps = 60, fpsAcc = 0, fpsN = 0, fpsTimer = 0;
 function loop() {
   requestAnimationFrame(loop);
   const rawDt = clock.getDelta();
-  // measure fps on real frame time, before the simulation cap
+  // measure fps on real wall-clock frame time, before the simulation cap
   fpsAcc += rawDt; fpsN++; fpsTimer += rawDt;
   if (fpsTimer > 0.5) { fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0; fpsTimer = 0; }
   const dt = Math.min(rawDt, 0.1);
 
   tour.update(dt);
-  atmosphere.update(dt);
+  atmosphere.update(rawDt);
   urban.update(dt);
   for (const fn of updateCallbacks) fn(dt);
   checkAutoMode();
