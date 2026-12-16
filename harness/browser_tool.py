@@ -159,7 +159,7 @@ _IN_PAGE_PROBE_JS = """async () => {
             };
             // Named roots permit per-building checks even when the district bounds
             // span several screens. Project the actual transformed mesh vertices.
-            const heroes = ['taihe_hall','taihe_gate','china_zun','cctv_hq','cwt_a','cwt_b',
+            const heroes = ['taihe_hall','taihe_gate','golden_bridges','china_zun','cctv_hq','cwt_a','cwt_b',
                              'birds_nest','water_cube','olympic_tower'];
             for (const id of heroes) {
                 const root = obj.getObjectByName(id);

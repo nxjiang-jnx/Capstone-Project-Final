@@ -14,6 +14,8 @@ The original plaza sits at y=.02. The new outer court and white path must clear 
 
 ## Inner Golden Water
 
+The five bridges should be the visual focus of the aerial arrival. Put the five actual bridge objects into one group named golden_bridges. The current .115 camera cuts off the whole canal. Update just this single key in js/tour.js to match the new layout, position (2,40,160), target (0,4.8,87), vertical FOV 58. Retain the rest of the camera path and all other keys. Frame the bridges above the bottom of the screen. Keep a wide clear opening in the southern wall, at least 34 units across, in front of all five bridge heads.
+
 * A shallow curving jade canal along z around 119, between the gate and the south wall. Five individual white marble bridges across it, at x 0, ±7.3, ±14.6. Reuse bridge(w,length,rise) from 'arch_sdk', along Z, length around 8.8 and shallow rise around .95. Central bridge slightly wider and more ornate. Place each exactly across both shaped banks, rails terminating on land. Keep the bank surfaces higher than the water. No z-fighting. Dark rippled water with a reflected sky tint, curved marble coping and fine balusters and posts along the banks.
 * Gate of Supreme Harmony at (0,0,108). Separate named group taihe_gate 28 wide, 11 deep and up to 11.8 high including the finials. Broad white marble terrace and stairs. Layered eaves of flowing imperial tile, painted beams, delicate round columns and recessed crimson doors. Side galleries connect to the compound. Pair of antique bronze guardian sculptures for scale. No camera collision as the visitor passes above this roof at .25.
 

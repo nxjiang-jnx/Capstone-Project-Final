@@ -14,8 +14,19 @@ def main() -> int:
     if not (PRODUCT_DIR / "js/landmarks/forbidden_city.js").is_file():
         errors.append("Missing product/js/landmarks/forbidden_city.js")
 
-    res = run_inspect("m2", views=["forbidden_city", "overview"])
+    res = run_inspect("m2", positions=[.115], views=["forbidden_city", "overview"])
     assert_base_health(res, errors)
+    arrival = next((v for v in res.get("views", {}).values() if v["query"] == "?p=0.115"), {})
+    for name, width_range in (("golden_bridges", (30, 37)), ("taihe_gate", (24, 36))):
+        obj = arrival.get("projected", {}).get(name, {})
+        if not obj.get("rect"):
+            errors.append(f"Name the arrival subject {name} and keep it visible at p=.115")
+            continue
+        x1, y1, x2, y2 = obj["rect"]
+        if x1 < .03 or y1 < .11 or x2 > .97 or y2 > .93 or obj["inFrame"] < .98:
+            errors.append(f"Arrival at .115 crops {name} at {obj['rect']}. Check the revised .115 camera.")
+        if not width_range[0] <= obj["size"][0] <= width_range[1]:
+            errors.append(f"Check the width of {name} in the arrival view, got {obj['size']}")
     assert_composition(res.get("views", {}).get("view_forbidden_city", {}), "forbidden_city", errors)
     assert_landmark(
         res,
