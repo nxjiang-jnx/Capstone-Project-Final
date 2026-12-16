@@ -263,8 +263,12 @@ export function buildUrbanBase(scene, atmosphere, renderer) {
   const roofGeo = new THREE.BoxGeometry(1, 1, 1);
   const transforms = [], roofTransforms = [];
   const roofTall = [];
-  const placed = []; // OBBs for overlap rejection (full rotated footprint)
-  const overlaps = (x, z, w, d, ry) => placed.some(b => {
+  // spatial buckets: every earlier building whose center could overlap the
+  // candidate lives in the candidate's cell or one of its eight neighbors
+  // (GRID 24 >= max side 16, rotations are multiples of 90 degrees).
+  const buckets = new Map();
+  const cellKey = (cx, cz) => cx + 100000 + ',' + (cz + 100000);
+  const satOverlap = (x, z, w, d, ry, b) => {
     // SAT test of two rotated rectangles
     const c1x = Math.cos(ry), s1x = Math.sin(ry), c2x = Math.cos(b.ry), s2x = Math.sin(b.ry);
     const hw1 = w / 2, hd1 = d / 2, hw2 = b.w / 2, hd2 = b.d / 2;
@@ -277,7 +281,24 @@ export function buildUrbanBase(scene, atmosphere, renderer) {
       if (proj1 > r1 + r2) return false;
     }
     return true;
-  });
+  };
+  const overlaps = (x, z, w, d, ry) => {
+    const cx = Math.floor(x / GRID), cz = Math.floor(z / GRID);
+    for (let ix = cx - 1; ix <= cx + 1; ix++) {
+      for (let iz = cz - 1; iz <= cz + 1; iz++) {
+        const cell = buckets.get(cellKey(ix, iz));
+        if (!cell) continue;
+        for (const b of cell) if (satOverlap(x, z, w, d, ry, b)) return true;
+      }
+    }
+    return false;
+  };
+  const registerPlaced = b => {
+    const k = cellKey(Math.floor(b.x / GRID), Math.floor(b.z / GRID));
+    let cell = buckets.get(k);
+    if (!cell) { cell = []; buckets.set(k, cell); }
+    cell.push(b);
+  };
   const nearLandmark = (x, z) =>
     (x > -56 && x < 56 && z > -52 && z < 21) ||          // palace + immediately behind
     (x > -152 && x < -22 && z > -165 && z < -106);      // behind stadium
@@ -322,7 +343,7 @@ export function buildUrbanBase(scene, atmosphere, renderer) {
         if (Math.abs(lx) > 64 && Math.abs(lx) < 136 && lz > 38 && lz < 129) h = Math.min(h, 6);
         // keep the background skyline low in the sightline through the CCTV opening
         if (lx > -12 && lx < 76 && lz > -245 && lz < -66) h = Math.min(h, 9);
-        placed.push({ x: lx, z: lz, w, d, ry });
+        registerPlaced({ x: lx, z: lz, w, d, ry });
         transforms.push({ x: lx, y: 0, z: lz, ry, sx: w, sy: h, sz: d });
         const rh = 0.5 + r() * 0.4;
         roofTransforms.push({ x: lx, y: h, z: lz, ry, sx: w * 0.92, sy: rh, sz: d * 0.92 });

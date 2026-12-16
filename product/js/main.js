@@ -8,6 +8,7 @@ import { buildCBD } from './landmarks/cbd.js';
 import { buildOlympic } from './landmarks/olympic.js';
 import { createDistricts } from './districts.js';
 import { createUI } from './ui.js';
+import { warmupShaders } from './shader_warmup.js';
 
 const canvas = document.getElementById('stage');
 const progressFill = document.getElementById('progress-fill');
@@ -170,6 +171,13 @@ buildOlympic(scene, registerLandmark, atmosphere);
 const districts = createDistricts(scene, landmarks, atmosphere);
 
 loop();
+
+/* ---------- background shader warmup (after the visible first frame) ---------- */
+// The first frame is already rendered by the loop above; now compile the
+// two other locations in likely order of travel without blocking.
+requestAnimationFrame(() => {
+  warmupShaders({ renderer, scene, camera });
+});
 
 /* ---------- public API ---------- */
 const app = {
