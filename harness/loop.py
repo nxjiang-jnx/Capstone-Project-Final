@@ -182,13 +182,6 @@ class CodingAgentLoop:
                         + ", ".join(sorted(touched)) + ". Check existing interfaces before editing."
                         + ("\nUnresolved feedback:\n" + pending_check if pending_check else "")
                     )})
-            # Send new observations as explicit user inputs in the next request
-            # snapshot. They never execute as commands or replace tool results.
-            if step > 1:
-                note = next_observation(self.config.observation_dir, observations + 1)
-                if note is not None:
-                    observations += 1
-                    messages.append({"role": "user", "content": note})
             remaining = self.config.max_steps - step + 1
             if self.config.max_steps >= 25 and remaining in (9, 3):
                 messages.append({"role": "user", "content": (
@@ -210,6 +203,14 @@ class CodingAgentLoop:
                         "[Harness] Use the evidence already collected for one small edit or browser check. "
                         "Source lookup tools return on the next turn."
                     )})
+            # Keep a new desktop note as the last message in its first request,
+            # including when a budget reminder or focused tool set is active.
+            # audit_trace uses that position to identify each note exactly once.
+            if step > 1:
+                note = next_observation(self.config.observation_dir, observations + 1)
+                if note is not None:
+                    observations += 1
+                    messages.append({"role": "user", "content": note})
             turn_max_tokens = output_budget(self.config, messages, last_total)
             started = now_iso()
             try:

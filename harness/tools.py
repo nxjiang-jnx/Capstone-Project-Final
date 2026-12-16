@@ -79,8 +79,9 @@ TOOL_SCHEMAS: list[dict[str, Any]] = [
     _schema("inspect_page", "Inspect product Three.js 3D page via headless WebGL browser at ?p= scroll positions and/or ?view= landmark views; returns geometric (bbox, ground_gap, frustum, triangles, 404/errors), visual stats, and native VLM screenshot critique.", {
         "entry": {"type": "string"},
         "positions": {"type": "array", "items": {"type": "number"}},
-        "views": {"type": "array", "items": {"type": "string"}},
-        "mode": {"type": "string"},
+        "views": {"type": "array", "items": {"type": "string"},
+                  "description": "Chapter names. The night chapter is the CBD skyline."},
+        "mode": {"type": "string", "description": "Lighting at the requested positions: day, dusk or night."},
         "portrait": {"type": "boolean", "description": "Use a 390 by 844 touch viewport for the tour"},
         "vlm_review": {"type": "boolean"},
         "review_focus": {"type": "string"},

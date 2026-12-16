@@ -190,12 +190,19 @@ class AgentLoopTest(unittest.TestCase):
                                    "", "", calls, {"prompt_tokens": 20, "completion_tokens": 5},
                                    1, 1, 10, "2026-12-16T00:00:00Z", "2026-12-16T00:00:01Z")
             client.chat.side_effect = [reply(i, "edit_file" if i == 11 else "read_file") for i in range(1,13)]
-            cfg = RunConfig(max_steps=12, auto_commit=False, enable_vlm_review=True)
+            notes = Path(tmp) / "notes"
+            notes.mkdir()
+            for n in range(1, 11):
+                (notes / f"{n:04d}.txt").write_text(f"View at {n}.")
+            cfg = RunConfig(max_steps=12, auto_commit=False, enable_vlm_review=True, observation_dir=notes)
             CodingAgentLoop(client=client, sandbox=sandbox, tracer=tracer, config=cfg).run("Study")
             records = [json.loads(row) for row in tracer.trace_path.read_text().splitlines()]
             snapshots = [json.loads((tracer.msgs_dir/Path(e["messages"]).name).read_text())
                          for e in records if e["type"] == "llm"]
             self.assertEqual(len(snapshots), 12)
+            self.assertEqual(snapshots[10]["messages"][-1]["content"],
+                             "[Desktop QA observation 10]\nView at 10.")
+            self.assertIn("[Harness]", snapshots[10]["messages"][-2]["content"])
             for i, snapshot in enumerate(snapshots, 1):
                 names = {s["function"]["name"] for s in snapshot["tools"]}
                 self.assertEqual("read_file" in names, i != 11)

@@ -76,6 +76,7 @@ def assert_composition(view: dict[str, Any], chapter: str, errors: list[str]) ->
         "olympic": {"birds_nest": (.12, 8, 17), "water_cube": (.06, 4, 11.5),
                     "olympic_tower": (.21, 38, 54)},
     }
+    progress = (view.get("app_state") or {}).get("progress")
     for name, (min_fraction, lo, hi) in rules[chapter].items():
         item = view.get("projected", {}).get(name, {})
         rect = item.get("rect")
@@ -87,10 +88,10 @@ def assert_composition(view: dict[str, Any], chapter: str, errors: list[str]) ->
             errors.append(f"{name}: world height {height} outside {lo}..{hi}")
         left, top, right, bottom = rect
         if not (.01 <= left < right <= .99 and .06 <= top <= .94 and bottom-top >= min_fraction):
-            errors.append(f"{name}: screen rect {rect}, keep front and crown within shot, "
+            errors.append(f"{name} at p={progress}, size {item['size']}: screen rect {rect}, keep front and crown within shot, "
                           f"min height {min_fraction}, min top .06, min margin .01")
         if bottom > 1.03 or item["inFrame"] < .97:
-            errors.append(f"{name}: clipped at {rect}, only {item['inFrame']} of vertices in frame")
+            errors.append(f"{name} at p={progress}: bounds {rect}, vertex fraction in frame {item['inFrame']}")
 
 
 def assert_landmark(

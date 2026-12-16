@@ -4,6 +4,8 @@ Only polish the existing CBD, its background buildings and atmospheric light. Us
 
 ## A city at the feet of the four landmark towers
 
+Give the street furniture, contact shadows, pools of light and planting their own shared street group under the cbd root at world coordinates. The individual building groups represent the structures themselves. Large transparent pavement planes included in a building can distort its footprint and framing.
+
 Use the finished leaf helper for the four small trees on CCTV's entrance terraces. Remove the unused radiusAt in china_zun.js. Its fractional power on negative inputs is invalid and the SDK already owns the real profile. Preserve the existing taper and footprint.
 
 * At .48 looking through CCTV, you can see the blank beige wall and a dark box. Give the low L-shaped podium an actual horizontal ribbon of lobby glazing, a shaded entrance canopy, metal posts and warm indoor lights. It should sit quietly behind the two sloping piers. Keep the loop open and filled by the sunset. The pale empty square under all towers needs local shadow, paving transitions, planted strips and short service drives. A few precise, understated details near ground are much better than a sea of boxes.
