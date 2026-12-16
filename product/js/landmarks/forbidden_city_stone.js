@@ -61,7 +61,8 @@ function balustradeRun(a0, a1, y, fixed, axis, endPost, out) {
   };
   for (let i = 0; i <= n; i++) {
     const a = a0 + i * step;
-    if (i === 0 ? endPost >= 1 : endPost >= 2) {
+    const isEnd = i === 0 || i === n;
+    if (isEnd ? endPost >= (i === 0 ? 1 : 2) : true) {
       put(a, { y: y + 0.42, key: 'posts' });
       put(a, { y: y + 0.98, key: 'finials' });
     }
@@ -94,8 +95,8 @@ export function buildTerrace() {
 
   const tiers = [
     { w: 55, d: 35, h: 1.74, y: 0 },
-    { w: 50, d: 31.5, h: 1.7, y: 1.8 },
-    { w: 45, d: 28, h: 1.6, y: 3.5 },
+    { w: 50, d: 31.5, h: 1.64, y: 1.8 },
+    { w: 45, d: 28, h: 1.60, y: 3.5 },
   ];
   const stairX = [0, -15.5, 15.5]; // central + two side flights (south)
   const stairHalf = 2.6;
@@ -115,9 +116,9 @@ export function buildTerrace() {
       new THREE.MeshStandardMaterial({ color: 0xc9c3b4, roughness: 0.9 }));
     courseHi.position.y = t.y + t.h * 0.62;
     g.add(courseHi);
-    // ivory lip: on the stair tier its top sits 0.02 below the paving top so the
-    // first tread (top 4.945) is the highest surface at the landing junction
-    const lipTop = ti === 2 ? top - 0.02 : top;
+    // ivory lip: top sits 0.02 above the body top; paving (0.06 thick) rests
+    // directly on the body so finished paving tops are 1.80 / 3.50 / 5.16
+    const lipTop = top + 0.02;
     const lip = new THREE.Mesh(new THREE.BoxGeometry(t.w + 0.22, 0.16, t.d + 0.22), mIvory);
     lip.position.y = lipTop - 0.08;
     g.add(lip);
@@ -129,19 +130,20 @@ export function buildTerrace() {
     const shadowBand = new THREE.Mesh(new THREE.BoxGeometry(t.w + 0.1, 0.1, t.d + 0.1), mShadow);
     shadowBand.position.y = t.y + 0.05;
     g.add(shadowBand);
-    // aged paving top (0.06 thick, top exactly at tier top)
+    // aged paving top (0.06 thick, laid directly on the body top)
+    const pavTop = top + 0.06;
     const pav = new THREE.Mesh(new THREE.BoxGeometry(t.w - 0.3, 0.06, t.d - 0.3),
       new THREE.MeshStandardMaterial({ map: paving, color: 0xcfc9bb, roughness: 0.9 }));
-    pav.position.y = top - 0.03;
+    pav.position.y = top + 0.03;
     pav.receiveShadow = true;
     g.add(pav);
     // real slab joins: thin dark grout lines across the paving
     const grout = [];
     for (let gx = -t.w / 2 + 4; gx < t.w / 2 - 2; gx += 4) {
-      grout.push({ x: gx, y: top - 0.002, z: 0, sx: 0.03, sy: 0.012, sz: t.d - 0.5 });
+      grout.push({ x: gx, y: pavTop + 0.002, z: 0, sx: 0.03, sy: 0.012, sz: t.d - 0.5 });
     }
     for (let gz = -t.d / 2 + 4; gz < t.d / 2 - 2; gz += 4) {
-      grout.push({ x: 0, y: top - 0.002, z: gz, sx: t.w - 0.5, sy: 0.012, sz: 0.03 });
+      grout.push({ x: 0, y: pavTop + 0.002, z: gz, sx: t.w - 0.5, sy: 0.012, sz: 0.03 });
     }
     g.add(instanced(new THREE.BoxGeometry(1, 1, 1), mShadow, grout));
 
@@ -157,7 +159,7 @@ export function buildTerrace() {
       cursor = b;
     }
     if (xR - cursor > 1.2) balustradeRun(cursor, xR, y, zF, 'x', 2, B);
-    balustradeRun(xL, xR, y, zB, 'x', 0, B); // single north run (corners from sides)
+    balustradeRun(xL, xR, y, zB, 'x', 2, B); // single north run with both endpoint posts
     // east / west faces (panels/rails rotated 90 deg about Y, no doubled corners)
     balustradeRun(zB, zF, y, xL, 'z', 0, B);
     balustradeRun(zB, zF, y, xR, 'z', 0, B);

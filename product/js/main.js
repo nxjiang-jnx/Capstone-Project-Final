@@ -128,6 +128,10 @@ function loop() {
   }
   renderer.render(scene, camera);
 }
+
+/* ---------- landmark districts (registered before the first loop call) ---------- */
+buildForbiddenCity(scene, registerLandmark, atmosphere);
+
 loop();
 
 /* ---------- public API ---------- */
@@ -155,4 +159,3 @@ window.__renderer = renderer;
 window.__landmarks = landmarks;
 window.__app = app;
 window.__sceneReady = true;
-buildForbiddenCity(scene, registerLandmark);

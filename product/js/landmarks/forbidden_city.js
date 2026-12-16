@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { buildTerrace } from './forbidden_city_stone.js';
 import { buildTimber } from './forbidden_city_timber.js';
 
-export function buildForbiddenCity(scene, registerLandmark) {
+export function buildForbiddenCity(scene, registerLandmark, atmosphere) {
   const root = new THREE.Group();
   root.name = 'forbidden_city';
 
@@ -13,21 +13,15 @@ export function buildForbiddenCity(scene, registerLandmark) {
 
   const terrace = buildTerrace();
   terrace.name = 'terrace';
-  const timber = buildTimber();
+  const timber = buildTimber(atmosphere);
   timber.name = 'timber';
   hall.add(terrace, timber);
-
-  /* restrained warm accent: one non-shadow point light on the terrace */
-  const warm = new THREE.PointLight(0xffb066, 10, 45, 2);
-  warm.position.set(0, 8.5, 24);
-  hall.add(warm);
 
   root.add(hall);
   scene.add(root);
   if (typeof registerLandmark === 'function') {
     registerLandmark('forbidden_city', root, (dt) => {
-      // subtle breathing of the warm accent at dusk/night
-      warm.intensity = 10 + Math.sin(performance.now() * 0.001) * 1.0;
+      // material lighting is mode-synced via atmosphere.onModeChange
     });
   }
   return root;
