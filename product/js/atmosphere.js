@@ -285,7 +285,16 @@ export function createAtmosphere(scene, renderer) {
 
   function setMode(mode, instant = false) {
     if (!PRESETS[mode]) mode = 'dusk';
-    if (instant) { state._from = { ...state.preset }; applyPreset(mode, 1); applyArtificial(); return; }
+    if (instant) {
+      // cancel any in-flight automatic/explicit blend completely first
+      state._targetMode = null;
+      state._fromMode = null;
+      state._t = 1;
+      state._from = { ...state.preset };
+      applyPreset(mode, 1);
+      applyArtificial();
+      return;
+    }
     // capture the current interpolated state as the transition source
     state._from = { ...state.preset };
     if (state._targetMode) {

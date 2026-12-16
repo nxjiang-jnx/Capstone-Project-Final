@@ -11,6 +11,10 @@ import { createDistricts } from './districts.js';
 const canvas = document.getElementById('stage');
 const progressFill = document.getElementById('progress-fill');
 
+// mutable scroll-sync + mode-lock state (declared before onResize runs)
+let lastRequestedP = null; // internally synchronized request (URL/setter)
+let modeLock = null;       // explicit lighting choice
+
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
@@ -33,9 +37,9 @@ const tour = createTour({
 /* ---------- query params ---------- */
 const q = new URLSearchParams(location.search);
 const modeParam = q.get('mode');
-const mode = ['day', 'dusk', 'night'].includes(modeParam) ? modeParam : null;
-if (mode) {
-  atmosphere.setMode(mode, true);
+if (['day', 'dusk', 'night'].includes(modeParam)) {
+  modeLock = modeParam;
+  atmosphere.setMode(modeParam, true);
   urban.onModeChange();
 }
 const viewParam = q.get('view');
@@ -49,9 +53,9 @@ if (viewParam && tour.setView(viewParam)) {
   tour.setProgress(0, true);
 }
 initialP = tour.state.target;
-// p=1 (or any end-of-route position) opens at night immediately unless an
-// explicit mode param overrides it.
-if (!mode && initialP > 0.9) {
+// a direct URL beyond .86 opens at night immediately unless an explicit
+// mode param overrides it.
+if (!modeLock && initialP > 0.86) {
   atmosphere.setMode('night', true);
   urban.onModeChange();
 }
@@ -76,7 +80,10 @@ function onResize() {
   renderer.setSize(w, h);
   // keep the scroll fraction steady when the viewport height changes
   const max = document.documentElement.scrollHeight - window.innerHeight;
-  if (max > 0) window.scrollTo(0, tour.state.target * max);
+  if (max > 0) {
+    lastRequestedP = tour.state.target;
+    window.scrollTo(0, tour.state.target * max);
+  }
 }
 window.addEventListener('resize', onResize);
 onResize();
@@ -85,6 +92,25 @@ onResize();
 function readScroll() {
   const max = document.documentElement.scrollHeight - window.innerHeight;
   const p = max > 0 ? window.scrollY / max : 0;
+  // the browser rounds scroll to a pixel; keep the requested float while the
+  // event is the echo of our own scrollTo (within one pixel). Do NOT clear the
+  // request on a match — a second echo must still resolve to the same float.
+  if (lastRequestedP !== null && max > 0) {
+    const want = lastRequestedP * max;
+    if (Math.abs(window.scrollY - want) <= 1) {
+      tour.setProgress(lastRequestedP, false);
+      return;
+    }
+  }
+  // genuine user scroll (differs by more than a pixel)
+  lastRequestedP = null;
+  tour.setProgress(p, false);
+}
+function requestProgress(p) {
+  p = Math.max(0, Math.min(1, Number(p) || 0));
+  lastRequestedP = p;
+  const max = document.documentElement.scrollHeight - window.innerHeight;
+  if (max > 0) window.scrollTo(0, p * max);
   tour.setProgress(p, false);
 }
 window.addEventListener('scroll', readScroll, { passive: true });
@@ -100,9 +126,9 @@ readScroll();
 let lastMode = atmosphere.mode;
 let lastChapter = null;
 function checkAutoMode() {
-  if (mode) return; // explicit lock
+  if (modeLock) return; // explicit lock
   const p = tour.state.progress;
-  const want = p > 0.9 ? 'night' : 'dusk';
+  const want = p > 0.86 ? 'night' : 'dusk';
   if (want !== lastMode) {
     lastMode = want;
     atmosphere.setMode(want, false);
@@ -119,8 +145,10 @@ function loop() {
   fpsAcc += rawDt; fpsN++; fpsTimer += rawDt;
   if (fpsTimer > 0.5) { fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0; fpsTimer = 0; }
   const dt = Math.min(rawDt, 0.1);
+  // tour damping uses real elapsed time (capped only for long tab resumes)
+  const tourDt = Math.min(rawDt, 1.0);
 
-  tour.update(dt);
+  tour.update(tourDt);
   districts.apply(tour.state.progress);
   atmosphere.update(rawDt);
   urban.update(dt);
@@ -128,7 +156,7 @@ function loop() {
   checkAutoMode();
   if (tour.state.chapter !== lastChapter) {
     lastChapter = tour.state.chapter;
-    progressFill.style.width = (tour.state.p * 100).toFixed(2) + '%';
+    progressFill.style.width = (tour.state.progress * 100).toFixed(2) + '%';
   }
   renderer.render(scene, camera);
 }
@@ -148,10 +176,16 @@ const app = {
     const s = tour.getState();
     return { ...s, mode: atmosphere.mode, fps: Math.round(fps) };
   },
-  setProgress(p) { tour.setProgress(p, false); },
-  setView(id) { return tour.setView(id); },
+  setProgress(p) { requestProgress(p); },
+  setView(id) {
+    const ok = tour.setView(id);
+    if (ok) requestProgress(tour.state.target);
+    return ok;
+  },
   setMode(m) {
     if (!['day', 'dusk', 'night'].includes(m)) return false;
+    modeLock = m; // explicit lock: cancels the automatic dusk/night blend
+    lastMode = m;
     atmosphere.setMode(m, true);
     urban.onModeChange();
     return true;
