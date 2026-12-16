@@ -6,7 +6,7 @@ const PRESETS = {
     top: 0x365783, mid: 0x958fae, low: 0xeab1a0, horizon: 0xffe1be,
     sun: 0xffe9c4, sunPos: [-174, 34, -255], sunI: 2.4,
     hemiSky: 0xc3d5f4, hemiGround: 0x967f70, hemiI: 1.25,
-    fog: 0xd8c4c0, fogD: 0.0019,
+    fog: 0xd8c4c0, fogD: 0.0037,
     cloud: 0xf0d8c8, cloudI: 0.45,
     envTop: 0x365783, envHorizon: 0xe8c8b0, envGround: 0x4a4440,
     night: 0,
@@ -15,7 +15,7 @@ const PRESETS = {
     top: 0x4a7fc0, mid: 0x8fb4dd, low: 0xd8e6f2, horizon: 0xf6f2e4,
     sun: 0xfff2d8, sunPos: [-180, 220, -120], sunI: 3.2,
     hemiSky: 0xbcd4ee, hemiGround: 0x8a8578, hemiI: 0.85,
-    fog: 0xdfe8f0, fogD: 0.0016,
+    fog: 0xdfe8f0, fogD: 0.0032,
     cloud: 0xffffff, cloudI: 0.85,
     envTop: 0x5a8ac8, envHorizon: 0xf2efe2, envGround: 0x7a766a,
     night: 0,
@@ -24,7 +24,7 @@ const PRESETS = {
     top: 0x0a1226, mid: 0x14203c, low: 0x2a3350, horizon: 0x51597e,
     sun: 0xbfd0ff, sunPos: [160, 120, -200], sunI: 0.5,
     hemiSky: 0x3a4c78, hemiGround: 0x24201c, hemiI: 0.7,
-    fog: 0x1a2136, fogD: 0.0024,
+    fog: 0x1a2136, fogD: 0.00345,
     cloud: 0x3a4666, cloudI: 0.25,
     envTop: 0x101a30, envHorizon: 0x3c4258, envGround: 0x100e0c,
     night: 1, edgeI: 0.5,
@@ -141,8 +141,8 @@ export function createAtmosphere(scene, renderer) {
     const grad = ctx.createLinearGradient(0, 0, 0, 256);
     grad.addColorStop(0, color);
     grad.addColorStop(0.55, color);
-    grad.addColorStop(0.85, 'rgba(200,210,225,0.18)');
-    grad.addColorStop(0.97, 'rgba(200,210,225,0.05)');
+    grad.addColorStop(0.85, color);
+    grad.addColorStop(0.97, color);
     grad.addColorStop(1, color); // base stays solid, continuous to the ground
     ctx.fillStyle = grad;
     ctx.beginPath();

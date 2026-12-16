@@ -1,6 +1,7 @@
 // districts.js — per-district natural settings + visibility controller.
 import * as THREE from 'three';
 import { rng, instanced, marblePavingTexture, makeCanvasTexture } from './geo_kit.js';
+import { buildGrove, hillHeight } from './grove.js';
 
 const C = h => new THREE.Color(h);
 
@@ -61,7 +62,7 @@ function buildPalaceSetting(scene) {
     }
   }, { repeat: [26, 26], anisotropy: 4 });
   const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(900, 900),
+    new THREE.PlaneGeometry(3100, 3100),
     new THREE.MeshStandardMaterial({ map: groundTex, roughness: 1 }),
   );
   ground.rotation.x = -Math.PI / 2;
@@ -100,8 +101,17 @@ function buildPalaceSetting(scene) {
   water(112, 5, 0, -21); bank(118, 1.4, 0, -24.2); bank(118, 1.4, 0, -17.8);
   water(5, 112, -55, 55); bank(1.4, 118, -58.2, 55);
   water(5, 112, 55, 55); bank(1.4, 118, 58.2, 55);
-  // tree belts around the palace (keep inner court + bridges clear)
+  // dense forest canopy: main belt + flanking bands + thick wall-back rows
   const avoid = (x, z) => Math.abs(x) < 62 && z > 15 && z < 138;
+  const wallBack = (x, z) =>
+    (Math.abs(x) < 60 && z < -14 && z > -30) || // behind N wall, beyond moat
+    (Math.abs(x) > 60 && Math.abs(x) < 78 && z > -10 && z < 120); // behind E/W walls
+  const grove = buildGrove(21, [
+    { x0: -210, x1: 210, z0: -175, z1: 14, spacing: 7.5, opts: { dense: 1 } },
+    { x0: 65, x1: 210, z0: 12, z1: 200, spacing: 7.5, opts: { dense: 0.95 } },
+    { x0: -210, x1: -65, z0: 12, z1: 200, spacing: 7.5, opts: { dense: 0.95 } },
+  ], hillHeight, avoid);
+  g.add(grove);
   treeBelt(g, { seed: 21, count: 520, x0: -170, x1: 170, z0: -120, z1: 200, avoid });
   // receding low courtyard roofs, slate gray, beyond the belts
   const roofMat = new THREE.MeshStandardMaterial({ color: 0x4a5058, roughness: 0.9 });
@@ -127,24 +137,25 @@ function buildPalaceSetting(scene) {
   rise.position.set(0, -0.5, -35);
   rise.receiveShadow = true;
   g.add(rise);
-  // extra canopy mass on the rise so it reads as a wooded hill
-  const riseCanopy = [];
-  const rr = rng(55);
-  for (let i = 0; i < 120; i++) {
-    const a = rr() * Math.PI * 2, rad = rr() * 55;
-    const x = Math.cos(a) * rad * 1.5, z = -35 + Math.sin(a) * rad * 0.8;
-    const h = 3 + rr() * 4;
-    riseCanopy.push({ x, y: 2 + rr() * 3, z, sx: 2.5 + rr() * 2, sy: 2 + rr() * 1.5, sz: 2.5 + rr() * 2, ry: rr() * 3, color: C(0x24402a).multiplyScalar(0.8 + rr() * 0.4) });
-  }
-  g.add(instanced(new THREE.SphereGeometry(1, 6, 5), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, flatShading: true }), riseCanopy));
+  // canopy following the hill's upper surface, keeping the summit pavilion clear
+  const hillAvoid = (x, z) => {
+    const dx = x / 1.6, dz = z + 35;
+    return (dx * dx + dz * dz) < 12 * 12; // keep summit + pavilion visible
+  };
+  const hillGrove = buildGrove(55, [
+    { x0: -75, x1: 75, z0: -85, z1: 15, spacing: 6, opts: { dense: 1.1, yMin: 2.5, yMax: 5 } },
+  ], hillHeight, hillAvoid);
+  g.add(hillGrove);
   treeBelt(g, { seed: 33, count: 90, x0: -60, x1: 60, z0: -62, z1: -10, hMin: 3, hMax: 6 });
   const pav = new THREE.Group();
   const pavBase = new THREE.Mesh(new THREE.BoxGeometry(5, 1.4, 5), new THREE.MeshStandardMaterial({ color: 0x7a6a55, roughness: 0.9 }));
   pavBase.position.y = 0.7;
-  const pavRoof = new THREE.Mesh(new THREE.ConeGeometry(4.4, 2.6, 4), new THREE.MeshStandardMaterial({ color: 0x4a5058, roughness: 0.85 }));
+  const pavHall = new THREE.Mesh(new THREE.BoxGeometry(7, 7, 7), new THREE.MeshStandardMaterial({ color: 0x8a2f22, roughness: 0.85 }));
+  pavHall.position.y = 1.4 + 3.5;
+  const pavRoof = new THREE.Mesh(new THREE.ConeGeometry(8, 4, 4), new THREE.MeshStandardMaterial({ color: 0xc9a227, roughness: 0.6, metalness: 0.25 }));
   pavRoof.rotation.y = Math.PI / 4;
-  pavRoof.position.y = 2.7;
-  pav.add(pavBase, pavRoof);
+  pavRoof.position.y = 1.4 + 7 + 2;
+  pav.add(pavBase, pavHall, pavRoof);
   pav.position.set(0, 10.2, -35);
   pav.traverse(o => { o.castShadow = true; });
   g.add(pav);
@@ -157,7 +168,7 @@ function buildParkSetting(scene) {
   const g = new THREE.Group();
   g.name = 'park_setting';
   const field = new THREE.Mesh(
-    new THREE.PlaneGeometry(900, 900),
+    new THREE.PlaneGeometry(3100, 3100),
     new THREE.MeshStandardMaterial({ color: 0x55684a, roughness: 1 }),
   );
   field.rotation.x = -Math.PI / 2;
@@ -171,10 +182,16 @@ function buildParkSetting(scene) {
   podium.position.set(-80.5, 0.015, -59);
   podium.receiveShadow = true;
   g.add(podium);
-  // low wooded belts OUTSIDE the site, none within 10 of it, none in front of camera
+  // dense canopy bands around the venue plot; inside kept completely clear
   const avoid = (x, z) =>
     (x > -142 && x < -19 && z > -116 && z < -2) || // 10m margin around plot
     (z > -12 && z < 40); // clear the future Olympic camera corridor
+  const parkGrove = buildGrove(41, [
+    { x0: -280, x1: 135, z0: -260, z1: -119, spacing: 8, opts: { dense: 1 } },
+    { x0: -280, x1: -146, z0: -119, z1: 70, spacing: 8, opts: { dense: 0.95 } },
+    { x0: -15, x1: 135, z0: -119, z1: 70, spacing: 8, opts: { dense: 0.95 } },
+  ], () => 0, avoid);
+  g.add(parkGrove);
   treeBelt(g, { seed: 41, count: 160, x0: -260, x1: 120, z0: -260, z1: 120, hMin: 3.5, hMax: 7, avoid });
   scene.add(g);
   return g;
