@@ -48,23 +48,34 @@ function reliefTexture(seed) {
   }, { srgb: true });
 }
 
-/* one balustrade run: posts + finials + panels + rails, along X from x0 to x1 at (y, z) */
-function balustradeRun(x0, x1, y, z, mats, geo, out) {
-  const len = x1 - x0;
+/* one balustrade run: posts + finials + panels + rails.
+   axis 'x': runs along X at fixed z; axis 'z': runs along Z at fixed x.
+   endPost: 0 = no posts at either end, 1 = one end, 2 = both ends. */
+function balustradeRun(a0, a1, y, fixed, axis, endPost, out) {
+  const len = a1 - a0;
   const n = Math.max(1, Math.round(len / 1.55));
   const step = len / n;
-  const posts = [], finials = [], panels = [], rails = [];
+  const put = (a, extra) => {
+    const t = { y: extra.y, [axis === 'x' ? 'x' : 'z']: a, [axis === 'x' ? 'z' : 'x']: fixed };
+    out[extra.key].push(t);
+  };
   for (let i = 0; i <= n; i++) {
-    const x = x0 + i * step;
-    posts.push({ x, y: y + 0.42, z });
-    finials.push({ x, y: y + 0.98, z });
+    const a = a0 + i * step;
+    if (i === 0 ? endPost >= 1 : endPost >= 2) {
+      put(a, { y: y + 0.42, key: 'posts' });
+      put(a, { y: y + 0.98, key: 'finials' });
+    }
     if (i < n) {
-      panels.push({ x: x + step / 2, y: y + 0.42, z: z + 0.012 });
-      rails.push({ x: x + step / 2, y: y + 0.72, z });
+      const am = a + step / 2;
+      if (axis === 'x') {
+        out.panels.push({ x: am, y: y + 0.42, z: fixed + 0.012 });
+        out.rails.push({ x: am, y: y + 0.72, z: fixed });
+      } else {
+        out.panels.push({ x: fixed + 0.012, y: y + 0.42, z: am, ry: Math.PI / 2 });
+        out.rails.push({ x: fixed, y: y + 0.72, z: am, ry: Math.PI / 2 });
+      }
     }
   }
-  out.posts.push(...posts); out.finials.push(...finials);
-  out.panels.push(...panels); out.rails.push(...rails);
 }
 
 export function buildTerrace() {
@@ -76,14 +87,15 @@ export function buildTerrace() {
   const mMarble = stoneMat(C.marble); mMarble.bumpMap = bump; mMarble.bumpScale = 0.12;
   const mDark = stoneMat(C.marbleDark, 0.9); mDark.bumpMap = bump; mDark.bumpScale = 0.1;
   const mIvory = stoneMat(C.ivory, 0.7); mIvory.bumpMap = bump; mIvory.bumpScale = 0.08;
+  mMarble.shadowSide = THREE.DoubleSide;
   const mShadow = stoneMat(C.shadow, 0.95);
   const mBronze = new THREE.MeshStandardMaterial({ color: C.bronze, roughness: 0.45, metalness: 0.75 });
   const mPanel = new THREE.MeshStandardMaterial({ map: relief, color: 0xd6d0c0, roughness: 0.85 });
 
   const tiers = [
-    { w: 55, d: 35, h: 1.8, y: 0.06 },
-    { w: 50, d: 31.5, h: 1.7, y: 1.86 },
-    { w: 45, d: 28, h: 1.6, y: 3.56 },
+    { w: 55, d: 35, h: 1.74, y: 0 },
+    { w: 50, d: 31.5, h: 1.7, y: 1.8 },
+    { w: 45, d: 28, h: 1.6, y: 3.5 },
   ];
   const stairX = [0, -15.5, 15.5]; // central + two side flights (south)
   const stairHalf = 2.6;
@@ -93,94 +105,124 @@ export function buildTerrace() {
     // body with inset warm-grey course + shadow band + ivory lip
     const body = new THREE.Mesh(new THREE.BoxGeometry(t.w, t.h, t.d), mMarble);
     body.position.y = t.y + t.h / 2;
+    body.receiveShadow = true;
     g.add(body);
+    // tonal gradient in the vertical tier course (darker at the base)
     const course = new THREE.Mesh(new THREE.BoxGeometry(t.w + 0.06, t.h * 0.42, t.d + 0.06), mDark);
     course.position.y = t.y + t.h * 0.28;
     g.add(course);
+    const courseHi = new THREE.Mesh(new THREE.BoxGeometry(t.w + 0.05, t.h * 0.3, t.d + 0.05),
+      new THREE.MeshStandardMaterial({ color: 0xc9c3b4, roughness: 0.9 }));
+    courseHi.position.y = t.y + t.h * 0.62;
+    g.add(courseHi);
+    // ivory lip: on the stair tier its top sits 0.02 below the paving top so the
+    // first tread (top 4.945) is the highest surface at the landing junction
+    const lipTop = ti === 2 ? top - 0.02 : top;
     const lip = new THREE.Mesh(new THREE.BoxGeometry(t.w + 0.22, 0.16, t.d + 0.22), mIvory);
-    lip.position.y = top - 0.08;
+    lip.position.y = lipTop - 0.08;
     g.add(lip);
+    // inset shadow line beneath the lip (kept below the paving top so it never
+    // reads as a higher surface at the stair/landing junction)
+    const underLip = new THREE.Mesh(new THREE.BoxGeometry(t.w + 0.18, 0.03, t.d + 0.18), mShadow);
+    underLip.position.y = top - 0.19;
+    g.add(underLip);
     const shadowBand = new THREE.Mesh(new THREE.BoxGeometry(t.w + 0.1, 0.1, t.d + 0.1), mShadow);
     shadowBand.position.y = t.y + 0.05;
     g.add(shadowBand);
-    // aged paving top
+    // aged paving top (0.06 thick, top exactly at tier top)
     const pav = new THREE.Mesh(new THREE.BoxGeometry(t.w - 0.3, 0.06, t.d - 0.3),
       new THREE.MeshStandardMaterial({ map: paving, color: 0xcfc9bb, roughness: 0.9 }));
-    pav.position.y = top + 0.03;
+    pav.position.y = top - 0.03;
+    pav.receiveShadow = true;
     g.add(pav);
+    // real slab joins: thin dark grout lines across the paving
+    const grout = [];
+    for (let gx = -t.w / 2 + 4; gx < t.w / 2 - 2; gx += 4) {
+      grout.push({ x: gx, y: top - 0.002, z: 0, sx: 0.03, sy: 0.012, sz: t.d - 0.5 });
+    }
+    for (let gz = -t.d / 2 + 4; gz < t.d / 2 - 2; gz += 4) {
+      grout.push({ x: 0, y: top - 0.002, z: gz, sx: t.w - 0.5, sy: 0.012, sz: 0.03 });
+    }
+    g.add(instanced(new THREE.BoxGeometry(1, 1, 1), mShadow, grout));
 
     // balustrades on this tier (interrupted for stairs on south face)
     const B = { posts: [], finials: [], panels: [], rails: [] };
     const y = top;
     const zF = t.d / 2, zB = -t.d / 2, xL = -t.w / 2, xR = t.w / 2;
-    // south face: split around stair gaps
+    // south face: split around stair gaps (corner posts shared with side runs)
     const gaps = stairX.map(sx => [sx - stairHalf, sx + stairHalf]).sort((a, b) => a[0] - b[0]);
     let cursor = xL;
     for (const [a, b] of gaps) {
-      if (a - cursor > 1.2) balustradeRun(cursor, a, y, zF, null, null, B);
+      if (a - cursor > 1.2) balustradeRun(cursor, a, y, zF, 'x', 2, B);
       cursor = b;
     }
-    if (xR - cursor > 1.2) balustradeRun(cursor, xR, y, zF, null, null, B);
-    balustradeRun(xL, xR, y, zB, null, null, B); // north
-    balustradeRun(xL, xR, y, zB, null, null, B); // (single north run)
-    // east / west faces
-    const side = { posts: [], finials: [], panels: [], rails: [] };
-    const nS = Math.max(1, Math.round(t.d / 1.55));
-    for (let i = 0; i <= nS; i++) {
-      const z = zB + (t.d * i) / nS;
-      side.posts.push({ x: xL, y: y + 0.42, z }, { x: xR, y: y + 0.42, z });
-      side.finials.push({ x: xL, y: y + 0.98, z }, { x: xR, y: y + 0.98, z });
-      if (i < nS) {
-        const zm = zB + (t.d * (i + 0.5)) / nS;
-        side.panels.push({ x: xL + 0.012, y: y + 0.42, z: zm }, { x: xR - 0.012, y: y + 0.42, z: zm });
-        side.rails.push({ x: xL, y: y + 0.72, z: zm }, { x: xR, y: y + 0.72, z: zm });
-      }
-    }
-    const all = {
-      posts: [...B.posts, ...side.posts], finials: [...B.finials, ...side.finials],
-      panels: [...B.panels, ...side.panels], rails: [...B.rails, ...side.rails],
-    };
-    g.add(instanced(new THREE.BoxGeometry(0.26, 0.84, 0.26), mIvory, all.posts));
-    g.add(instanced(new THREE.SphereGeometry(0.17, 10, 8), mIvory, all.finials));
-    g.add(instanced(new THREE.BoxGeometry(1.3, 0.6, 0.09), mPanel, all.panels));
-    g.add(instanced(new THREE.BoxGeometry(1.5, 0.1, 0.2), mIvory, all.rails));
+    if (xR - cursor > 1.2) balustradeRun(cursor, xR, y, zF, 'x', 2, B);
+    balustradeRun(xL, xR, y, zB, 'x', 0, B); // single north run (corners from sides)
+    // east / west faces (panels/rails rotated 90 deg about Y, no doubled corners)
+    balustradeRun(zB, zF, y, xL, 'z', 0, B);
+    balustradeRun(zB, zF, y, xR, 'z', 0, B);
+    g.add(instanced(new THREE.BoxGeometry(0.26, 0.84, 0.26), mIvory, B.posts));
+    g.add(instanced(new THREE.SphereGeometry(0.17, 10, 8), mIvory, B.finials));
+    g.add(instanced(new THREE.BoxGeometry(1.3, 0.6, 0.09), mPanel, B.panels));
+    g.add(instanced(new THREE.BoxGeometry(1.5, 0.1, 0.2), mIvory, B.rails));
   });
 
-  /* ---------- stairs (south, +Z) ---------- */
+  /* ---------- stairs (south, +Z): 3 flights x 24 solid treads, instanced ---------- */
   const topY = 5.16;
   const stairGeo = new THREE.BoxGeometry(1, 1, 1);
-  const stepH = 0.21;
-  const nSteps = Math.round(topY / stepH); // 24
-  const run = 0.34;
+  const nSteps = 24, rise = 0.215, treadD = 0.36;
+  const zTop = 14.18, zBot = 22.46; // tread centers, north to south
+  const stairW = 4.8;
+  const treadT = [];
   stairX.forEach((sx, si) => {
-    const zTop = 17.5; // top of flight at tier-3 front edge
     for (let i = 0; i < nSteps; i++) {
-      const y = (i + 1) * stepH - stepH / 2;
-      const z = zTop + (nSteps - i) * run;
-      const slab = new THREE.Mesh(stairGeo, mMarble);
-      slab.scale.set(si === 0 ? 5.2 : 4.2, stepH, run + 0.02);
-      slab.position.set(sx, y, z);
-      g.add(slab);
+      const topH = topY - i * rise; // 5.160 ... 0.215
+      const z = zTop + i * treadD;
+      // solid closed step from ground to its own top; uniform 0.36 tread depth
+      treadT.push({ x: sx, y: topH / 2, z, sx: stairW, sy: topH, sz: treadD });
     }
-    // raised curbs
-    const curbL = new THREE.Mesh(stairGeo, mIvory);
-    curbL.scale.set(0.22, 0.3, nSteps * run + 0.4);
-    curbL.position.set(sx - (si === 0 ? 2.7 : 2.2), topY / 2, zTop + (nSteps * run) / 2);
-    const curbR = curbL.clone(); curbR.position.x = sx + (si === 0 ? 2.7 : 2.2);
-    g.add(curbL, curbR);
   });
+  const treads = instanced(stairGeo, mMarble, treadT);
+  g.add(treads);
 
-  /* imperial ramp: inclined carved slab dividing the central flight */
-  const rampLen = Math.hypot(topY, nSteps * run);
-  const ramp = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.14, rampLen), mIvory);
-  ramp.position.set(0, topY / 2, 17.5 + (nSteps * run) / 2);
-  ramp.rotation.x = Math.atan2(topY, nSteps * run);
+  /* inclined paired marble curbs + newel posts, one pair per flight */
+  const slope = Math.atan2(topY, zBot - zTop + treadD); // ~0.538 rad
+  const curbLen = 10.064;
+  const curbT = [], newelT = [], headT = [];
+  stairX.forEach((sx, si) => {
+    const off = si === 0 ? 2.62 : 2.52;
+    [-off, off].forEach(dx => {
+      curbT.push({ x: sx + dx, y: 2.72, z: 18.32, rx: slope, sx: 0.21, sy: 0.42, sz: curbLen });
+      // low square newel posts + round carved heads at both ends
+      const zN = 18.32 - curbLen / 2 * Math.cos(slope), yN = 2.72 + curbLen / 2 * Math.sin(slope);
+      const zS = 18.32 + curbLen / 2 * Math.cos(slope), yS = 2.72 - curbLen / 2 * Math.sin(slope);
+      newelT.push({ x: sx + dx, y: yN + 0.18, z: zN, sx: 0.3, sy: 0.36, sz: 0.3 });
+      newelT.push({ x: sx + dx, y: yS + 0.18, z: zS, sx: 0.3, sy: 0.36, sz: 0.3 });
+      headT.push({ x: sx + dx, y: yN + 0.42, z: zN, sx: 0.34, sy: 0.16, sz: 0.34 });
+      headT.push({ x: sx + dx, y: yS + 0.42, z: zS, sx: 0.34, sy: 0.16, sz: 0.34 });
+    });
+  });
+  g.add(instanced(stairGeo, mIvory, curbT));
+  g.add(instanced(stairGeo, mIvory, newelT));
+  g.add(instanced(stairGeo, mIvory, headT));
+
+  /* imperial ramp: inclined carved slab above the middle flight,
+     top surface ~0.12 above the tread noses so it reads clearly */
+  const ramp = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.14, curbLen), mIvory);
+  ramp.position.set(0, 2.80, 18.32);
+  ramp.rotation.x = slope;
+  ramp.castShadow = true; ramp.receiveShadow = true;
   g.add(ramp);
-  const rampRelief = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.05, rampLen - 0.6), mPanel);
-  rampRelief.position.copy(ramp.position);
-  rampRelief.position.y += 0.1;
-  rampRelief.rotation.x = ramp.rotation.x;
+  const rampRelief = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.06, curbLen - 0.5), mPanel);
+  rampRelief.position.set(0, 2.90, 18.32);
+  rampRelief.rotation.x = slope;
   g.add(rampRelief);
+  // fine raised borders along the ramp edges
+  const borderT = [];
+  [-0.62, 0.62].forEach(dx => {
+    borderT.push({ x: dx, y: 2.90, z: 18.32, rx: slope, sx: 0.07, sy: 0.14, sz: curbLen });
+  });
+  g.add(instanced(stairGeo, mIvory, borderT));
 
   /* water spouts under outer cornice (tier 1) */
   const spouts = [];
