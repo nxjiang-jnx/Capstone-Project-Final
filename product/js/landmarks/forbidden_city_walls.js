@@ -1,7 +1,8 @@
 // forbidden_city_walls.js — vermilion walls, bastions, corner towers, cypresses.
 import * as THREE from 'three';
-import { rng, makeCanvasTexture, instanced } from '../geo_kit.js';
+import { rng, makeCanvasTexture, instanced, roof } from '../geo_kit.js';
 import { contactShadow } from './forbidden_city_court.js';
+import { leafCanopy } from '../leaf_kit.js';
 
 const C = {
   vermilion: 0x9e2b20, vermilionDark: 0x7c1f16,
@@ -76,14 +77,12 @@ function cornerTower() {
     wing.rotation.y = ry;
     g.add(wing);
   }
-  // lower eave + roof
+  // lower eave + SDK curved-hip roof 10.6 x 10.6, rise 1.75 from y=4.52
   const soffit = new THREE.Mesh(new THREE.BoxGeometry(9.4, 0.24, 9.4), mSoffit);
   soffit.position.y = 4.4;
   g.add(soffit);
-  const roofL = new THREE.Mesh(new THREE.ConeGeometry(6.6, 1.7, 4),
-    new THREE.MeshStandardMaterial({ color: 0xc9a227, roughness: 0.4, metalness: 0.3 }));
-  roofL.rotation.y = Math.PI / 4;
-  roofL.position.y = 5.25;
+  const roofL = roof(10.6, 10.6, 1.75);
+  roofL.position.y = 4.52;
   g.add(roofL);
   // upper drum + double eave
   const drum = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.6, 2.8), mVerm);
@@ -92,19 +91,10 @@ function cornerTower() {
   const soffit2 = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.2, 5.6), mSoffit);
   soffit2.position.y = 7.0;
   g.add(soffit2);
-  const roofU = new THREE.Mesh(new THREE.ConeGeometry(4.0, 1.9, 4),
-    new THREE.MeshStandardMaterial({ color: 0xc9a227, roughness: 0.4, metalness: 0.3 }));
-  roofU.rotation.y = Math.PI / 4;
-  roofU.position.y = 7.95;
+  // upper SDK roof 6.4 x 6, rise 2.1 from y=7.10
+  const roofU = roof(6.4, 6, 2.1);
+  roofU.position.y = 7.10;
   g.add(roofU);
-  // delicate gold finials
-  const finGeo = new THREE.ConeGeometry(0.14, 0.8, 6);
-  const fins = [
-    { x: 0, y: 9.3, z: 0 },
-    { x: 4.6, y: 6.0, z: 0 }, { x: -4.6, y: 6.0, z: 0 },
-    { x: 0, y: 6.0, z: 4.6 }, { x: 0, y: 6.0, z: -4.6 },
-  ];
-  g.add(instanced(finGeo, mGold, fins));
   g.userData.mVerm = mVerm;
   g.userData.mGold = mGold;
   return g;
@@ -129,21 +119,28 @@ function bastion() {
   return g;
 }
 
-/* deep green cypress cluster (instanced cones) */
+/* narrow upright cypresses: tapered trunks + leaf-textured crowns */
 function cypressCluster(x, z, n = 5, spread = 3.2) {
   const g = new THREE.Group();
   const r = rng(Math.floor(x * 7 + z * 13));
-  const mLeaf = new THREE.MeshStandardMaterial({ color: 0x24402a, roughness: 0.9 });
-  const geo = new THREE.ConeGeometry(0.9, 4.2, 7);
-  const trs = [];
+  const mTrunk = new THREE.MeshStandardMaterial({ color: 0x4a3a28, roughness: 0.95 });
+  const trunkGeo = new THREE.CylinderGeometry(0.05, 0.16, 1, 5);
+  trunkGeo.translate(0, 0.5, 0);
+  const trs = [], crowns = [];
+  const cCol = new THREE.Color();
   for (let i = 0; i < n; i++) {
     const a = r() * Math.PI * 2, d = r() * spread;
     const s = 0.7 + r() * 0.7;
-    trs.push({ x: x + Math.cos(a) * d, y: 2.1 * s, z: z + Math.sin(a) * d, sy: s, sx: s, sz: s });
+    const cx = x + Math.cos(a) * d, cz = z + Math.sin(a) * d;
+    const h = 4.2 * s, w = 1.8 * s * (0.85 + r() * 0.3);
+    trs.push({ x: cx, y: 0, z: cz, sy: s, sx: s, sz: s });
+    crowns.push({ x: cx, y: 0.6 * s, z: cz, w, h: h - 0.6 * s, ry: r() * Math.PI,
+      color: cCol.setHex(0x98bd83).lerp(new THREE.Color(0x6f8f5a), r() * 0.6).clone() });
   }
-  g.add(instanced(geo, mLeaf, trs));
+  g.add(instanced(trunkGeo, mTrunk, trs));
+  g.add(leafCanopy(crowns, { castShadow: true }));
   g.add(contactShadow(x, z, spread * 2.6, spread * 2.6, 0.034));
-  g.userData.mLeaf = mLeaf;
+  g.userData.mLeaf = mTrunk;
   return g;
 }
 
@@ -173,6 +170,7 @@ export function buildWalls(atmosphere) {
   };
 
   const X = 48, ZS = 28, ZN = 126;
+  const mStonePier = mat(C.stone, 0.85);
   const GATE = 40; // wide southern opening for five bridges
   // south wall (z=126): two half segments flanking the central opening
   const sL = wallSegment((X - GATE / 2), 'x'); sL.position.set(-(GATE / 2 + (X - GATE / 2) / 2), 0, ZN);
@@ -197,7 +195,11 @@ export function buildWalls(atmosphere) {
   // four double-eaved corner towers at wall corners
   for (const [x, z] of [[-X, ZS], [X, ZS], [-X, ZN], [X, ZN]]) {
     const t = cornerTower();
-    t.position.set(x, 0, z);
+    t.position.set(x, 6.9, z);
+    // solid 7x7 pier from grade up to the raised tower base
+    const pier = new THREE.Mesh(new THREE.BoxGeometry(7, 6.9, 7), mStonePier);
+    pier.position.set(x, 3.45, z);
+    g.add(pier);
     g.add(t);
     sync(t);
   }

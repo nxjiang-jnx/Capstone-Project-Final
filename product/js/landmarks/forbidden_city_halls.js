@@ -92,10 +92,13 @@ export function buildPavilion({ w = 12, d = 8, h = 4.6, tiers = 1, body = C.verm
   const step = new THREE.Mesh(new THREE.BoxGeometry(w + 4.6, 0.28, d + 4.6), mStone);
   step.position.y = 0.14;
   g.add(step);
-  // front stair flight
-  const stair = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.55, 2.2), mStone);
-  stair.position.set(0, 0.275, d / 2 + 3.4 + 1.1);
-  g.add(stair);
+  // front stair flight: three descending treads from the foundation front
+  for (let k = 0; k < 3; k++) {
+    const top = 0.12 + (2 - k) * 0.12;
+    const tread = new THREE.Mesh(new THREE.BoxGeometry(3.4, top, 0.57), mStone);
+    tread.position.set(0, top / 2, d / 2 + 1.7 + 0.285 + k * 0.57);
+    g.add(tread);
+  }
 
   // colonnade: front + back + sides
   const colGeo = new THREE.CylinderGeometry(colR, colR * 1.06, 1, 12);

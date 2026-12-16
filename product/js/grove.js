@@ -1,37 +1,11 @@
-// grove.js — dense instanced dodecahedral forest canopies (M2e).
+// grove.js — dense instanced leaf-textured forest canopies (M5c).
 import * as THREE from 'three';
 import { rng, instanced } from './geo_kit.js';
+import { leafCanopy } from './leaf_kit.js';
 
-// subdued deep-green palette with a few ochre tones
-const PALETTE = [0x22392a, 0x2c452e, 0x33502f, 0x3a5a33, 0x41582f,
-  0x4a5c30, 0x55603a, 0x5c5a33, 0x6b5a30, 0x3d4a3a, 0x2e4a3a, 0x44553a];
-
-// shared diffuse crown: icosahedron detail 0, genuinely smooth radial normals
-const CROWN_GEO = new THREE.IcosahedronGeometry(1, 0);
-{
-  const pos = CROWN_GEO.attributes.position;
-  const nrm = new Float32Array(pos.count * 3);
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-    const l = Math.hypot(x, y, z) || 1;
-    nrm[i * 3] = x / l; nrm[i * 3 + 1] = y / l; nrm[i * 3 + 2] = z / l;
-  }
-  CROWN_GEO.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
-  // vertex color gradient: darker at base, lighter above (multiplied by instance color)
-  const col = new Float32Array(pos.count * 3);
-  for (let i = 0; i < pos.count; i++) {
-    const t = THREE.MathUtils.clamp(pos.getY(i) * 0.5 + 0.5, 0, 1);
-    const v = 0.55 + t * 0.55;
-    col[i * 3] = v; col[i * 3 + 1] = v; col[i * 3 + 2] = v;
-  }
-  CROWN_GEO.setAttribute('color', new THREE.BufferAttribute(col, 3));
-}
-
-function crownMat() {
-  return new THREE.MeshStandardMaterial({
-    color: 0xffffff, roughness: 0.92, metalness: 0, vertexColors: true,
-  });
-}
+// light desaturated sage/olive/yellow tints (multiplied onto the leaf texture)
+const PALETTE = [0x98bd83, 0xa3c08a, 0x8fb57e, 0x9db984, 0xb0c489,
+  0xa8bd7f, 0xbcc98f, 0xd2ce97, 0x93b07a, 0x8aa878, 0xa5c08d, 0xc4c98e];
 
 // hill surface height (palace rise: sphere r=46, scale 1.6/0.24/1, center (0,-0.5,-35))
 export function hillHeight(x, z) {
@@ -44,6 +18,7 @@ export function hillHeight(x, z) {
 /**
  * Fill `out` with crown transforms on a jittered ~spacing grid over a band.
  * yFn(x,z) gives terrain height; avoid(x,z) rejects a spot.
+ * Crown entries use FULL width/height (w,h) with y at the crown base.
  */
 function band(out, r, x0, x1, z0, z1, spacing, yFn, avoid, opts = {}) {
   const { yMin = 3, yMax = 6, tall = 0.08, dense = 1 } = opts;
@@ -59,15 +34,16 @@ function band(out, r, x0, x1, z0, z1, spacing, yFn, avoid, opts = {}) {
       const base = y + yMin + r() * (yMax - yMin);
       const col = new THREE.Color(PALETTE[Math.floor(r() * PALETTE.length)]);
       col.multiplyScalar(0.82 + r() * 0.4);
-      // ONE overlapping crown per step; neighbors at spacing 7 already overlap
+      // radii as before, doubled to full w/h; base lowered by half height
       const rad = isTall ? 2.2 + r() * 0.8 : 4.5 + r() * 2.3;
       const vrad = isTall ? rad * (1.6 + r() * 0.7) : 2.4 + r() * 1.7;
       out.push({
         x: px + (r() - 0.5) * 1.2,
-        y: base,
+        y: base - vrad * 0.5,
         z: pz + (r() - 0.5) * 1.2,
-        sx: rad, sy: vrad, sz: rad,
+        w: rad * 2, h: vrad * 2,
         ry: r() * Math.PI * 2,
+        tilt: (r() - 0.5) * 0.2,
         color: col.clone().multiplyScalar(0.9 + r() * 0.2),
       });
     }
@@ -83,16 +59,13 @@ export function buildGrove(seed, bands, yFn = () => 0, avoid = null) {
   const group = new THREE.Group();
   const crowns = [];
   for (const b of bands) band(crowns, r, b.x0, b.x1, b.z0, b.z1, b.spacing || 7, yFn, avoid, b.opts);
-  group.add(instanced(CROWN_GEO, crownMat(), crowns));
+  group.add(leafCanopy(crowns));
 
-  // older thin trunks + cypresses emerging from the groves
+  // older thin trunks + secondary cypresses emerging from the groves
   const trunkT = [], cypT = [];
   const trunkMat = new THREE.MeshStandardMaterial({ color: 0x2e241c, roughness: 0.95 });
-  const cypMat = crownMat();
   const trunkGeo = new THREE.CylinderGeometry(0.12, 0.2, 1, 5);
   trunkGeo.translate(0, 0.5, 0);
-  const cypGeo = new THREE.DodecahedronGeometry(1, 0);
-  cypGeo.computeVertexNormals();
   for (const b of bands) {
     const n = Math.floor((b.x1 - b.x0) * (b.z1 - b.z0) / 900);
     for (let i = 0; i < n; i++) {
@@ -102,13 +75,12 @@ export function buildGrove(seed, bands, yFn = () => 0, avoid = null) {
       const y = yFn(x, z);
       const h = 5 + r() * 5;
       trunkT.push({ x, y, z, sy: h, ry: r() * Math.PI });
-      if (r() < 0.5) {
-        const col = new THREE.Color(0x1d3a24).multiplyScalar(0.85 + r() * 0.3);
-        cypT.push({ x, y: y + h * 0.75, z, sx: 0.9 + r() * 0.5, sy: 2.6 + r() * 1.6, sz: 0.9 + r() * 0.5, ry: r() * 3, color: col });
-      }
+      const col = new THREE.Color(0x98bd83).lerp(new THREE.Color(0x6f8f5a), r() * 0.6);
+      cypT.push({ x, y: y + h * 0.75, z, w: 1.8 + r(), h: 5.2 + r() * 3.2,
+        ry: r() * 3, color: col });
     }
   }
   if (trunkT.length) group.add(instanced(trunkGeo, trunkMat, trunkT));
-  if (cypT.length) group.add(instanced(cypGeo, cypMat, cypT));
+  if (cypT.length) group.add(leafCanopy(cypT));
   return group;
 }

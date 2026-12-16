@@ -1,7 +1,8 @@
 // districts.js — per-district natural settings + visibility controller.
 import * as THREE from 'three';
-import { rng, instanced, marblePavingTexture, makeCanvasTexture } from './geo_kit.js';
+import { rng, instanced, marblePavingTexture, makeCanvasTexture, roof } from './geo_kit.js';
 import { buildGrove, hillHeight } from './grove.js';
+import { leafCanopy } from './leaf_kit.js';
 
 const C = h => new THREE.Color(h);
 
@@ -11,10 +12,8 @@ function treeBelt(group, opts) {
   const r = rng(seed);
   const trunkT = [], canopyT = [];
   const trunkMat = new THREE.MeshStandardMaterial({ color: 0x2e241c, roughness: 0.95 });
-  const canopyMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, flatShading: true });
   const trunkGeo = new THREE.CylinderGeometry(0.14, 0.22, 1, 5);
   trunkGeo.translate(0, 0.5, 0);
-  const canopyGeo = new THREE.SphereGeometry(1, 7, 6);
   for (let i = 0; i < count; i++) {
     let x, z, tries = 0;
     do {
@@ -26,20 +25,15 @@ function treeBelt(group, opts) {
     const h = hMin + r() * (hMax - hMin);
     const cypress = r() < 0.45;
     trunkT.push({ x, y: 0, z, sy: h * 0.55, ry: r() * Math.PI });
-    const n = cypress ? 2 : 3;
-    for (let k = 0; k < n; k++) {
-      const t = k / Math.max(1, n - 1);
-      const rad = (cypress ? 0.55 : 1.15) * (1 - t * 0.45) * (0.8 + r() * 0.4);
-      canopyT.push({
-        x: x + (r() - 0.5) * 1.4, y: h * (0.5 + t * 0.5), z: z + (r() - 0.5) * 1.4,
-        sx: rad, sy: rad * (cypress ? 1.7 : 1.15), sz: rad,
-        ry: r() * Math.PI,
-        color: C(cypress ? 0x1d3a24 : 0x2c4a2a).multiplyScalar(0.85 + r() * 0.35),
-      });
-    }
+    canopyT.push({
+      x, y: h * 0.45, z,
+      w: cypress ? 1.6 : 3.4, h: cypress ? h * 0.6 : h * 0.62,
+      ry: r() * Math.PI,
+      color: C(cypress ? 0x8fb57e : 0xa3c08a).multiplyScalar(0.85 + r() * 0.35),
+    });
   }
   group.add(instanced(trunkGeo, trunkMat, trunkT));
-  group.add(instanced(canopyGeo, canopyMat, canopyT));
+  group.add(leafCanopy(canopyT));
 }
 
 /* ---------- palace_setting ---------- */
@@ -152,9 +146,8 @@ function buildPalaceSetting(scene) {
   pavBase.position.y = 0.7;
   const pavHall = new THREE.Mesh(new THREE.BoxGeometry(7, 7, 7), new THREE.MeshStandardMaterial({ color: 0x8a2f22, roughness: 0.85 }));
   pavHall.position.y = 1.4 + 3.5;
-  const pavRoof = new THREE.Mesh(new THREE.ConeGeometry(8, 4, 4), new THREE.MeshStandardMaterial({ color: 0xc9a227, roughness: 0.6, metalness: 0.25 }));
-  pavRoof.rotation.y = Math.PI / 4;
-  pavRoof.position.y = 1.4 + 7 + 2;
+  const pavRoof = roof(12, 11, 3.1);
+  pavRoof.position.y = 1.4 + 7;
   pav.add(pavBase, pavHall, pavRoof);
   pav.position.set(0, 10.2, -35);
   pav.traverse(o => { o.castShadow = true; });

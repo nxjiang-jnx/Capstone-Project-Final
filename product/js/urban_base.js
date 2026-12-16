@@ -2,6 +2,7 @@
 // instanced buildings, trees, street lights, traffic.
 import * as THREE from 'three';
 import { rng, makeCanvasTexture, marblePavingTexture } from './geo_kit.js';
+import { leafCanopy } from './leaf_kit.js';
 
 const PLOTS = [
   { x0: 38, x1: 136, z0: -66, z1: 21 },   // CBD
@@ -178,37 +179,6 @@ function paintFacadeNight(ctx, S) {
       }
     }
   }
-}
-
-function mergeBlobs(specs) {
-  // merge icosahedron blobs: [radius, ox, oy, oz]
-  const geos = specs.map(([rad, ox, oy, oz]) => {
-    const g = new THREE.IcosahedronGeometry(rad, 1);
-    g.translate(ox, oy, oz);
-    return g;
-  });
-  // manual merge (position + normal only, non-indexed)
-  const total = geos.reduce((n, g) => n + g.attributes.position.count, 0);
-  const pos = new Float32Array(total * 3);
-  const nor = new Float32Array(total * 3);
-  let off = 0;
-  for (const g of geos) {
-    const p = g.attributes.position, nn = g.attributes.normal;
-    for (let i = 0; i < p.count; i++) {
-      pos[(off + i) * 3] = p.getX(i);
-      pos[(off + i) * 3 + 1] = p.getY(i);
-      pos[(off + i) * 3 + 2] = p.getZ(i);
-      nor[(off + i) * 3] = nn.getX(i);
-      nor[(off + i) * 3 + 1] = nn.getY(i);
-      nor[(off + i) * 3 + 2] = nn.getZ(i);
-    }
-    off += p.count;
-    g.dispose();
-  }
-  const merged = new THREE.BufferGeometry();
-  merged.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  merged.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-  return merged;
 }
 
 /* ---------------- main builder ---------------- */
@@ -467,32 +437,27 @@ export function buildUrbanBase(scene, atmosphere, renderer) {
   }
   const trunkGeo = new THREE.CylinderGeometry(0.14, 0.22, 2.6, 5);
   trunkGeo.translate(0, 1.3, 0);
-  // multi-blob canopy: 3 offset icosahedra merged into one geometry
-  const crownGeo = mergeBlobs([
-    [1.5, 0, 0, 0],
-    [1.1, 1.0, 0.5, 0.4],
-    [1.0, -0.9, 0.3, -0.5],
-  ]);
-  crownGeo.scale(1, 1.15, 1);
-  crownGeo.translate(0, 3.85, 0);
   const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5a4632, roughness: 0.95 });
-  const crownMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, flatShading: false });
   const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, treeSpots.length);
-  const crowns = new THREE.InstancedMesh(crownGeo, crownMat, treeSpots.length);
-  const crownTones = [0x4a6b3a, 0x557a42, 0x3f5f34, 0x5d7a4a];
+  const crownTones = [0x98bd83, 0xa3c08a, 0x8fb57e, 0x9db984, 0xb0c489, 0xa8bd7f];
   const cCol = new THREE.Color();
+  const crownCenters = [];
   treeSpots.forEach(([x, z], i) => {
     const sc = 0.7 + r() * 0.7;
-    p.set(x, 0, z); q.identity(); s.set(sc, sc * (0.85 + r() * 0.4), sc);
+    const hf = 0.85 + r() * 0.4;
+    p.set(x, 0, z); q.identity(); s.set(sc, sc * hf, sc);
     m4.compose(p, q, s);
-    trunks.setMatrixAt(i, m4); crowns.setMatrixAt(i, m4);
+    trunks.setMatrixAt(i, m4);
     cCol.setHex(crownTones[Math.floor(r() * crownTones.length)]);
-    crowns.setColorAt(i, cCol);
+    crownCenters.push({
+      x, y: 2.6 * sc * hf * 0.76, z,
+      w: 3.4 * sc, h: 3.2 * sc * hf,
+      ry: r() * Math.PI, color: cCol.clone(),
+    });
   });
-  trunks.instanceMatrix.needsUpdate = crowns.instanceMatrix.needsUpdate = true;
-  if (crowns.instanceColor) crowns.instanceColor.needsUpdate = true;
-  trunks.castShadow = crowns.castShadow = true;
-  group.add(trunks, crowns);
+  trunks.instanceMatrix.needsUpdate = true;
+  trunks.castShadow = true;
+  group.add(trunks, leafCanopy(crownCenters));
 
   // street lights along Chang'an (amber)
   const poleGeo = new THREE.CylinderGeometry(0.09, 0.12, 6, 5);
