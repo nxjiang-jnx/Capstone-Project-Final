@@ -65,6 +65,29 @@ class _LoopMockHandler(BaseHTTPRequestHandler):
 
 
 class AgentLoopTest(unittest.TestCase):
+    def test_capture_stall_records_every_result_before_closing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tracer = TraceLogger(Path(tmp)/"traces", run_id="slow", module="test", base_url="")
+            registry, client = Mock(), Mock()
+            registry.schemas = []
+            registry.reviewed = False
+            registry.execute.return_value = ("Page.screenshot: Timeout", 1, [], 120)
+            replies = []
+            for i in range(4):
+                calls = [{"id": str(i), "type": "function", "function": {
+                    "name": "inspect_page", "arguments": "{}"}}]
+                replies.append(LLMResponse(f"chatcmpl-{i}",
+                    {"role": "assistant", "content": "", "tool_calls": calls}, "", "", calls,
+                    {"prompt_tokens": 70, "completion_tokens": 10}, 1, 1, 10,
+                    "2026-12-15T00:00:00Z", "2026-12-15T00:00:01Z"))
+            client.chat.side_effect = replies
+            result = CodingAgentLoop(client=client, sandbox=WorkspaceSandbox(tmp), tracer=tracer,
+                                     config=RunConfig(max_steps=8, auto_commit=False), tools=registry).run("view")
+            self.assertEqual(result["reason"], "repair_cycle_limit")
+            records = [json.loads(line) for line in tracer.trace_path.read_text().splitlines()]
+            self.assertEqual([e["type"] for e in records], ["llm", "tool"] * 4 + ["finish"])
+            self.assertEqual(records[-1]["status"], "failed")
+
     def test_desktop_observations_are_user_inputs_and_never_override_the_verifier(self):
         with tempfile.TemporaryDirectory() as tmp:
             notes = Path(tmp) / "notes"

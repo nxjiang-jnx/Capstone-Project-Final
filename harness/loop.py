@@ -143,6 +143,7 @@ class CodingAgentLoop:
         pending_check = ""
         failed_verification = ""
         observations = 0
+        capture_timeouts = 0
         schemas = self.tools.schemas
         # Each SDK study has exactly one writable file. Once it exists, present
         # the local model with the patch tool for further changes. Re-sending an
@@ -214,10 +215,15 @@ class CodingAgentLoop:
                     out, rc, changed, dur_ms = self.tools.execute(name, raw_args)
                     if name in ("write_file", "edit_file") and rc == 0:
                         step_wrote = True
+                        capture_timeouts = 0
                         has_written_any = True
                         pending_check = ""
                         failed_verification = ""
                     elif name == "inspect_page":
+                        if rc and "Page.screenshot: Timeout" in out:
+                            capture_timeouts += 1
+                        else:
+                            capture_timeouts = 0
                         pending_check = truncate_text(out, max_chars=720) if rc or not self.tools.reviewed else ""
                         last_feedback = truncate_text(out, max_chars=2200)
                     elif name in ("write_file", "edit_file") and rc:
@@ -231,6 +237,10 @@ class CodingAgentLoop:
                         step=step, tool=name, args=parsed_args, result=out,
                         exit_code=rc, duration_ms=dur_ms, files_changed=changed,
                     )
+                    if name == "inspect_page" and capture_timeouts >= 2:
+                        out += ("\n[Harness] Repeated slow software rendering. Inspect triangle counts and "
+                                "instance counts, and reduce repeated geometry before another desktop capture. "
+                                "Changing the camera to avoid the subject cannot resolve this performance issue.")
                     if failed_verification and name in ("inspect_page", "edit_file", "write_file"):
                         # New screenshots and failed edits leave the same product
                         # on disk. Preserve measurements across visual reviews.
@@ -291,6 +301,10 @@ class CodingAgentLoop:
                     )}]
                     recent_writes.clear()
                     last_prompt_toks = 0
+                if capture_timeouts >= 4:
+                    # All tool results have been recorded, so a new attempt can
+                    # verify the closed checkpoint and resume from these bytes.
+                    return self._finish("failed", "repair_cycle_limit", step, prompt_toks, comp_toks, t0)
                 if step_wrote or any((tc.get("function") or {}).get("name") == "inspect_page" for tc in resp.tool_calls):
                     steps_without_write = 0
                 else:
