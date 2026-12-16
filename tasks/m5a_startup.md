@@ -1,6 +1,6 @@
 # M5a · Time to first image
 
-The real Chrome startup profile on desktop spends 3.6 seconds in the overlap predicate in product/js/urban_base.js, line 267. The next two pauses are shader compilation on first district entry. Also fix the wrong outgoing image when clicking chapter links. Only edit placement in urban_base.js, the instant snap in tour.js and a shader warmup hook in main.js with a compact optional separate module. Start todo_write, then read only the code around placement and the startup order. Keep the exact random sequence and all existing building coordinates, hues, heights, streets, plot exclusions and registration. No change to rendering settings, camera keys, density or timing diagnostics.
+The real Chrome startup profile on desktop spends 3.6 seconds in the overlap predicate in product/js/urban_base.js, line 267. The next two pauses are shader compilation on first district entry. Only edit placement in urban_base.js and a shader warmup hook in main.js with a compact optional separate module. Start todo_write, then read only the code around placement and the startup order. Keep the exact random sequence and all existing building coordinates, hues, heights, streets, plot exclusions and registration. No change to rendering settings, camera keys, density or timing diagnostics.
 
 ## Avoid checking distant blocks
 
@@ -9,8 +9,7 @@ The real Chrome startup profile on desktop spends 3.6 seconds in the overlap pre
 
 ## Preserve the outgoing shot on chapter clicks
 
-* Native scroll dissolves correctly. A direct click on 国贸 from 故宫 instead flashes a forest for 440 ms. All seven direct clicks showed the same problem. Captured frames prove that setProgress in tour.js rewrites the live camera with the new coordinates while the old district is still visible. The outgoing 2D image then contains the new camera looking at a meaningless spot in the old landscape.
-* On a snap in setProgress, immediately update the numeric progress, target and chapter, but leave the camera, field of view and state.lookAt alone. The existing update loop already samples the new pose on that same next visible frame, after capturing the correct outgoing image. Preserve the outgoing camera orientation as well. No additional renders, preserve the normal direct URL snap and the entire original director path. Keep the timed dissolve.
+* M5 already fixed the camera order on a snap. Keep tour.js unchanged. All seven desktop click transitions now capture the correct outgoing frame. Preserve the immediate update in setView, the normal direct URL snap and the timed dissolve. No additional renders or changes to the visible scene for warmup.
 
 ## First visit to each location
 
