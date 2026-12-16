@@ -2,6 +2,8 @@
 
 Assemble the CCTV Headquarters in isolation, viewed from the southeast. Start todo_write, read the registration in product/js/main.js. Create product/js/landmarks/cbd.js plus a compact cctv.js builder. Register the district as cbd, with the actual group in window.__landmarks.cbd. Name the entire loop group cctv_hq. Other towers, street life and the interchange follow later.
 
+Mirror the calling convention of buildForbiddenCity. The existing main.js supplies scene, registerLandmark and atmosphere in that order before loop starts. Leave that registration intact and add yours alongside it. Call the registrar with the district id, the actual group and an optional update callback. The registrar adds the group to the scene. The SDK prism returns a Mesh with an ARRAY of materials, including a shared glass material with an emissiveMap. Retain the steel cap color and adjust intensity only on the glass, dim in daylight and brighter after sunset. Call the lighting adjustment at setup too.
+
 The [OMA design](https://www.oma.com/projects/cctv-headquarters) cantilevers 75 m. The [two legs are unequal](https://www.istructe.org/structural-awards/projects/2013/china-central-television-new-headquarters/), 234 m and 194 m high. The closed circuit steps out in depth and sideways. The near shaft rises on the left to continue to the right above a very large opening of sky. A folded vertical return of the cantilever heads back to the upper right leg. The lower podium connects the feet on the opposite side.
 
 ## Four pieces of a single silver loop
