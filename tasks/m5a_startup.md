@@ -1,0 +1,7 @@
+# M5a · Time to first image
+
+The real Chrome startup profile on desktop spends 3.6 seconds in the overlap predicate in product/js/urban_base.js, line 267. Make a minimal performance edit there and nowhere else. The final city layout, light and UI already have separate reviews. Start todo_write, then read only the code around placement. Keep the exact random sequence and all existing building coordinates, hues, heights, streets, plot exclusions and registration. No change to rendering settings, density or timing diagnostics.
+
+* Use spatial buckets for placed footprints. Every earlier building whose center could overlap the candidate is in the candidate's cell or one of its eight neighbors. GRID is 24, all sides are at most 16, and rotations are multiples of 90 degrees. Use the actual center coordinates divided by GRID with mathematical floor including at negative coordinates. Keep bucket keys unambiguous even near zero and at the outer edges. Don't scan all placed buildings.
+* Keep the existing narrow-phase rectangle test on just the nearby candidates. A block must be registered only when it was actually accepted, at the old insertion point. Preserve every other decision and seeded random draw. Remove the obsolete linear scan. The verifier fingerprints the actual instance transforms, then checks the streets, lighting and counts.
+* Inspect [0,.55] to ensure both palace and CBD look unchanged. Give a brief final answer to run the verifier.

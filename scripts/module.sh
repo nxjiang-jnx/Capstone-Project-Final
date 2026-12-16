@@ -29,6 +29,7 @@ case "$stage" in
   4) name=olympic ;;
   4b) name=framing ;;
   5) name=scroll_ui ;;
+  5a) name=startup ;;
   5b) name=craft ;;
   5c) name=landscape ;;
   5d) name=twilight ;;
