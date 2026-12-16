@@ -24,7 +24,8 @@ VLM_CRITIC_SYSTEM_PROMPT = (
     "3. Foreground objects blocking the main hero landmark or bad camera framing.\n"
     "4. Unrealistic garish textures, flat grey boxes, or blank/washed-out lighting.\n"
     "5. Clear landmark silhouette, architectural hierarchy, and clean non-obstructive UI.\n\n"
-    "Return ONLY valid JSON with exact keys:\n"
+    "Check the subject actually requested for each shot. A close-up can intentionally crop its subject.\n"
+    "Locate specific defects by screenshot and building. Be concise. Return ONLY valid JSON with exact keys:\n"
     '{"passed": true|false, "score": 1-10, "summary": "concise 1-2 sentence assessment", '
     '"defects": ["specific visual defect if any"], "fixes": ["concrete Three.js fix if any"]}'
 )
@@ -44,6 +45,7 @@ _STAGE_SUBJECTS = {
     "m3-cbd": "The CBD skyline with the broad CCTV opening and the flared crown of CITIC Tower.",
     "m4-olympic": "Olympic Green, warm stadium bowl under silver lattice, blue ETFE and observation tower.",
     "m2d-districts": "The palace in its own wooded setting and gateway approach. The other districts are in separate chapters.",
+    "m2e-grove": "Continuity of the tree canopy outside the palace, dawn or dusk haze, and the foothills. Check the sightlines to the roof, terrace and bridges.",
     "m4b-framing": "Desktop cinematography through three geographically separate districts. Each view must show only one district. UI and labels follow later.",
     "m5-scroll-ui": "Complete exhibition. Review all visible controls, labels, composition and scene quality.",
 }
@@ -74,12 +76,11 @@ def _parse_critique_json(raw: str) -> dict[str, Any]:
     if m:
         try:
             obj = json.loads(m.group(0))
-            if isinstance(obj, dict) and type(obj.get("passed")) is bool and type(obj.get("score")) is int:
-                score = int(obj.get("score", 7))
-                passed = bool(obj.get("passed", score >= 7))
+            if (isinstance(obj, dict) and type(obj.get("passed")) is bool
+                    and type(obj.get("score")) in (int, float) and 1 <= obj["score"] <= 10):
                 return {
-                    "passed": passed,
-                    "score": max(1, min(10, score)),
+                    "passed": obj["passed"],
+                    "score": obj["score"],
                     "summary": str(obj.get("summary", "")).strip(),
                     "defects": [str(x) for x in (obj.get("defects") or [])][:6],
                     "fixes": [str(x) for x in (obj.get("fixes") or [])][:6],
@@ -137,6 +138,11 @@ class VLMVisualCritic:
                     continue
                 view_states.append({"file": Path(view["screenshot"]).name, "requested": view.get("query"),
                                     "actual": {k: state.get(k) for k in ("progress", "chapter", "mode")},
+                                    "visible_districts": view.get("visible_landmarks"),
+                                    "projected_bounds_before_occlusion": {
+                                        k: v.get("rect") for k, v in (view.get("projected") or {}).items()
+                                        if v.get("rect")
+                                    },
                                     "viewport": view.get("viewport"),
                                     "camera": (view.get("camera") or {}).get("position")})
             if view_states:
@@ -154,7 +160,8 @@ class VLMVisualCritic:
                     for k, v in (geo_summary.get("landmarks") or {}).items()
                 },
             }
-            intro_lines.append(f"Geometric telemetry: {json.dumps(compact_geo, ensure_ascii=False)}")
+            intro_lines.append("Geometry in memory across all districts, including hidden ones: "
+                               + json.dumps(compact_geo, ensure_ascii=False))
             if geo_summary.get("geometry_errors"):
                 issues = json.dumps(geo_summary["geometry_errors"], ensure_ascii=False)
                 intro_lines.append("Geometry probes failed. Compare the two views and identify the "

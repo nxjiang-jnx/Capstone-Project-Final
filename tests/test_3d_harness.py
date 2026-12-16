@@ -22,7 +22,7 @@ from harness.prompts_3d import BUILDER_3D_SYSTEM_PROMPT
 from harness.sandbox import SandboxError, WorkspaceSandbox
 from harness.tracer import TraceLogger
 from harness.tools import ToolRegistry
-from harness.vlm_critic import VLMVisualCritic
+from harness.vlm_critic import VLMVisualCritic, _parse_critique_json
 
 
 class _MockVLMHandler(BaseHTTPRequestHandler):
@@ -66,6 +66,14 @@ class _MockVLMHandler(BaseHTTPRequestHandler):
 
 
 class ThreeDHarnessTest(unittest.TestCase):
+    def test_visual_review_preserves_fractional_score_and_verdict(self):
+        for score, verdict in ((6.5, False), (8.75, True), (9, False)):
+            item = {"passed": verdict, "score": score, "summary": "review",
+                    "defects": ["occluded podium"], "fixes": ["raise the camera"]}
+            self.assertEqual(_parse_critique_json(json.dumps(item)), item)
+        for score in (True, "9", None, 0, -1.2, float("nan"), 11):
+            self.assertFalse(_parse_critique_json(json.dumps({"passed": True, "score": score}))["passed"])
+
     def test_failed_geometry_still_gets_visual_feedback_but_cannot_pass(self):
         with tempfile.TemporaryDirectory() as tmp:
             sandbox = WorkspaceSandbox(tmp, allow_sdk=True, sdk_part="roof")
