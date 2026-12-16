@@ -185,15 +185,15 @@ def check_page(page: Page, url: str, shots: Path, result: dict) -> None:
     shot("laptop-olympic")
 
 
-def verify_interactions() -> dict:
+def verify_interactions(*, exercise=check_page, module="m5-interactions") -> dict:
     errors = []
-    result = {"module": "m5-interactions", "passed": False, "errors": errors, "screenshots": [], "layouts": []}
+    result = {"module": module, "passed": False, "errors": errors, "screenshots": [], "layouts": []}
     if not (ROOT / "product" / "index.html").is_file():
         errors.append("Missing product/index.html")
         return result
     folder = ROOT / "traces" / "verify_shots"
     folder.mkdir(parents=True, exist_ok=True)
-    shots = Path(tempfile.mkdtemp(prefix="m5-interactions-", dir=folder))
+    shots = Path(tempfile.mkdtemp(prefix=module + "-", dir=folder))
     handler = functools.partial(_QuietHandler, directory=str(ROOT / "product"))
     with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
         origin = f"http://127.0.0.1:{server.server_port}/"
@@ -212,7 +212,7 @@ def verify_interactions() -> dict:
                 page.on("response", lambda r: errors.append(f"{r.status} {r.url}") if r.status >= 400 else None)
                 page.on("requestfailed", lambda r: errors.append(f"{r.failure} {r.url}"))
                 try:
-                    check_page(page, origin + "index.html", shots, result)
+                    exercise(page, origin + "index.html", shots, result)
                 except Exception as exc:
                     errors.append(f"{type(exc).__name__}: {exc}")
                     page.screenshot(path=shots / "failure.png", timeout=90000)

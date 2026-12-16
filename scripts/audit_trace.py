@@ -347,7 +347,7 @@ def audit(repo, folder):
 
 def checkpoint(repo, folder, module):
     """Require the untouched previous run's exact worktree before continuing."""
-    check(re.fullmatch(r"m[0-5][a-g]?-[a-z-]+", module), "Invalid module")
+    check(re.fullmatch(r"m(?:[0-4][a-g]?|5[a-h]?)-[a-z-]+", module), "Invalid module")
     parent = git(repo, "rev-parse", "HEAD").decode().strip()
     check(not git(repo, "diff", "--cached", "--name-only"), "Staged changes in checkpoint")
     check(not git(repo, "diff", "--name-only", "--", ".", ":(exclude)product"), "Changed harness or tasks")

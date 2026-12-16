@@ -4,7 +4,7 @@
 set -euo pipefail
 root=$(git rev-parse --show-toplevel)
 cd "$root"
-stage=${1:?Usage: scripts/module.sh 0a..0g,0..5g [additional module requirements]}
+stage=${1:?Usage: scripts/module.sh 0a..0g,0..5h [additional module requirements]}
 case "$stage" in
   0a) name=roof ;;
   0b) name=bridge ;;
@@ -36,6 +36,7 @@ case "$stage" in
   5e) name=park ;;
   5f) name=exhibit ;;
   5g) name=resources ;;
+  5h) name=orbit ;;
   *) echo 'Unknown stage' >&2; exit 2 ;;
 esac
 mode=3d
