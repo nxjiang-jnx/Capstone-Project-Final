@@ -1,6 +1,6 @@
 # M4b · A cinematic desktop journey through three locations
 
-The real districts are kilometers apart. NEVER fly across a fictional shared map. The visibility controller already switches the landscape and landmarks. Direct four independent reels with the exact same cuts. No mobile work. Only change js/tour.js, js/main.js and new camera helper JS if needed. Keep architecture and public APIs intact. First todo_write. Read tasks/specs/director.json, product/js/tour.js, product/js/main.js, and the location switch in product/js/districts.js. The exhibition UI comes next.
+The real districts are kilometers apart. NEVER fly across a fictional shared map. The visibility controller already switches the landscape and landmarks. Direct four independent reels with the exact same cuts. No mobile work. Limit changes to js/tour.js, js/main.js, new camera helper JS if needed, and the mode transition in js/atmosphere.js. Keep architecture and public APIs intact. First todo_write. Read tasks/specs/director.json, product/js/tour.js, product/js/main.js, and the location switch in product/js/districts.js. The exhibition UI comes next.
 
 ## Cinematography
 
@@ -15,6 +15,8 @@ The real districts are kilometers apart. NEVER fly across a fictional shared map
 * A typical window is 16:9, also cover 4:3 to 21:9. For aspect below 1.7 widen vertical FOV slightly to keep horizontal coverage. Preserve the scroll fraction across window resize. Protect the five hero frames, especially the entire stairs and roof at .25. The .305 close-up can crop the sides. Keep the camera above the roofs it crosses. Mouse parallax should be subtle at rest. Keep it much smaller on close-ups. Use the newly framed route for direct ?p and ?view entries too. The public setters for view and progress must sync actual document scrolling.
 * Initialize automatic mode at dusk and blend toward night near .86, before approaching the glowing Water Cube. A direct URL beyond .86 opens at night instantly. Reversing across .86 restores dusk. An explicit light choice via ?mode or the existing app setter locks the light until another explicit choice. Keep mode switching visible.
 * Preserve real OrbitControls and scroll position. Do not jump on enabling it, even when the tour camera looks up. Orbit drag and wheel zoom should keep the current subject in view, avoid going underground or inside buildings and return gracefully on exit. Preserve window.__app.getState() and all diagnostics.
+* Check the exact cuts on desktop, including ?p=.095, ?p=.40, ?p=.69 and ?p=.925. A browser rounds the native scroll distance to a pixel. At 768px height and a 750vh scroll range, .69 becomes 3974.4 pixels and can round down to the wrong district. Preserve the requested floating-point progress when an internally synchronized scroll event returns within a pixel of that request. Native user scroll in either direction must still work. Do the same after resizing.
+* Prevent an orbit jump by initializing its target and orientation from the actual shot. Some of the skyscrapers are photographed looking sharply upwards. Permit initial polar angles greater than 90 degrees. Respect the ground and the subject when dollying closer. An explicit lighting change during any automatic 2.2 second blend must cancel that blend completely so the selected lighting persists.
 
 ## Verify
 
