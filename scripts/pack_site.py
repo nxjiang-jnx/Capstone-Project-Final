@@ -80,14 +80,22 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, default=ROOT / "product")
     parser.add_argument("--out", type=Path, default=ROOT / ".delivery/Beijing")
+    parser.add_argument("--check-index", type=Path, metavar="HTML",
+                        help="Verify an existing exhibit against these sources without writing files")
     parser.add_argument("--esbuild", default=shutil.which("esbuild"))
     args = parser.parse_args()
     if not args.esbuild:
         parser.error(f"Pass --esbuild /path/to/esbuild (version {VERSION})")
     src, out = args.source.resolve(), args.out.resolve()
-    if out.is_relative_to(src) or out.is_relative_to(ROOT / "product"):
+    if not args.check_index and (out.is_relative_to(src) or out.is_relative_to(ROOT / "product")):
         parser.error("The release must be separate from the sources")
     data = pack(src, str(Path(args.esbuild).resolve()))
+    if args.check_index:
+        path = args.check_index.resolve()
+        if not path.is_file() or path.read_bytes() != data:
+            parser.error(f"{path} differs from the exhibit built from {src}")
+        print(path, len(data), hashlib.sha256(data).hexdigest())
+        return
     out.mkdir(parents=True, exist_ok=True)
     html = out / "index.html"
     archive = out / "Beijing-3D.zip"
