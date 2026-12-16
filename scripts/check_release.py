@@ -15,6 +15,37 @@ from verify_interactions import DESKTOP, LAYOUT, check_page, require
 from verify_m2d import WORLD_PROBE, check_location
 
 
+def emblem(page):
+    """Sample the actual rendered stroke, independent of SVG path serialization."""
+    points = page.evaluate("""() => {
+        const mark=document.querySelector('#city-mark');
+        if(!mark)return null;
+        const shape=mark instanceof SVGGeometryElement ? mark : mark.querySelector('path,polyline,polygon');
+        if(!shape || !shape.checkVisibility({opacityProperty:true,visibilityProperty:true}))return null;
+        const length=shape.getTotalLength();
+        if(!length)return null;
+        return Array.from({length:25}, (_,i)=>{
+            const point=shape.getPointAtLength(i*length/24);
+            return [point.x,point.y];
+        });
+    }""")
+    require(points, "The changing architectural outline is missing or hidden")
+    return points
+
+
+def check_outline(samples):
+    def distance(a, b):
+        return max(math.dist(x, y) for x, y in zip(a, b))
+
+    def distinct(p, q):
+        return distance(samples[p], samples[q]) > .05
+
+    for p, q in [(0, .25), (.25, .37), (.37, .55), (.55, .82), (.82, 1)]:
+        require(distinct(p, q), f"Unchanged outline from {p} to {q}")
+    require(distance(samples[.25], samples["back"]) < distance(samples[.25], samples[.55]) * .08,
+            "Upward scroll did not restore the earlier outline")
+
+
 def check_tour(page, entry, folder):
     page.set_viewport_size(DESKTOP)
     page.goto(entry + "?p=0.19", wait_until="domcontentloaded")
@@ -57,7 +88,7 @@ def check_desktop(page, entry, folder):
     for w, h in sizes:
         page.set_viewport_size({"width": w, "height": h})
         page.wait_for_timeout(900)
-        page.screenshot(path=folder / f"resize-{w}.png")
+        page.screenshot(path=folder / f"resize-{w}x{h}.png")
         layout = page.evaluate(LAYOUT)
         require(layout["canvas"] and layout["overflow"] <= 2 and len(layout["cards"]) == 1,
                 f"{w} layout issue: {layout}")
@@ -65,17 +96,32 @@ def check_desktop(page, entry, folder):
                 f"{w} drawing buffer does not match viewport")
         require(abs(page.evaluate("() => __app.getState().progress")-progress)<.015,
                 f"{w} resize lost the scroll position")
+        boxes = page.evaluate("""() => [...document.querySelectorAll(
+          '[data-nav],[data-mode],#orbit-toggle,#tour-toggle,#immersive-toggle')]
+          .filter(e=>e.checkVisibility({opacityProperty:true,visibilityProperty:true}))
+          .map(e=>{const r=e.getBoundingClientRect();
+            return {tag:e.id||e.dataset.nav||e.dataset.mode,x:r.x,y:r.y,w:r.width,h:r.height};})""")
+        for i, box in enumerate(boxes):
+            require(box["x"]>=-2 and box["x"]+box["w"]<=w+2 and box["y"]>=-2 and
+                    box["y"]+box["h"]<=h+2, f"{w}x{h} clipped control {box}")
+            for b in boxes[:i]:
+                overlap = [min(box[k]+box[s], b[k]+b[s])-max(box[k], b[k])
+                           for k,s in (("x","w"), ("y","h"))]
+                require(min(overlap)<3, f"{w}x{h} controls overlap {box} and {b}")
     page.set_viewport_size(DESKTOP)
     # Check direct control in both directions, including the three scene cuts.
-    visits = [.115, .37, .42, .55, .67, .74, .82, .90, .97, 1, .83, .48, .25, 0]
+    visits = [.115, .25, .37, .42, .55, .67, .74, .82, .90, .97, 1, .83, .48, .25, 0]
     errors = []
+    outlines = {}
     for p in visits:
         page.evaluate("p => scrollTo(0,p*(document.documentElement.scrollHeight-innerHeight))",p)
         page.wait_for_function("p => Math.abs(__app.getState().progress-p)<.002",arg=p,timeout=9000)
         page.wait_for_timeout(450)
         check_location({"measurement": page.evaluate(WORLD_PROBE)},p,errors)
+        outlines["back" if p in outlines else p] = emblem(page)
     require(not errors, str(errors))
-    return {"resizes":sizes, "locations":visits}
+    check_outline(outlines)
+    return {"resizes": sizes, "locations": visits, "reversible_outline": True}
 
 
 def main():
