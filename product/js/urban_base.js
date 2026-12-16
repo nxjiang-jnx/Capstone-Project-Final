@@ -123,19 +123,36 @@ function paintFacade(ctx, S) {
   for (let i = 0; i < ATLAS_COLS; i++) {
     for (let j = 0; j < ATLAS_ROWS; j++) {
       // slightly inset ribbon window with thin spandrel band
-      const wx = i * cw + cw * 0.14, wy = j * ch + ch * 0.16;
-      const ww = cw * 0.72, wh = ch * 0.52;
-      // glass: cool blue-grey with restrained highlight
-      const g = 118 + Math.floor(r() * 26);
-      ctx.fillStyle = `rgb(${g - 14},${g - 4},${g + 12})`;
+      const wx = i * cw + cw * 0.08, wy = j * ch + ch * 0.10;
+      const ww = cw * 0.84, wh = ch * 0.58;
+      // rich dark blue glass in varying tones
+      const g = 96 + Math.floor(r() * 30);
+      ctx.fillStyle = `rgb(${g - 34},${g - 16},${g + 22})`;
       ctx.fillRect(wx, wy, ww, wh);
       // faint diagonal glass highlight
-      ctx.fillStyle = 'rgba(255,255,255,0.10)';
-      ctx.fillRect(wx, wy, ww * 0.35, wh);
-      // thin spandrel band under each window
-      ctx.fillStyle = 'rgba(70,68,64,0.55)';
-      ctx.fillRect(wx, wy + wh, ww, ch * 0.08);
+      ctx.fillStyle = 'rgba(255,255,255,0.08)';
+      ctx.fillRect(wx, wy, ww * 0.3, wh);
+      // thin internal mullions
+      ctx.fillStyle = 'rgba(60,62,66,0.85)';
+      ctx.fillRect(wx + ww * 0.33, wy, Math.max(1, cw * 0.018), wh);
+      ctx.fillRect(wx + ww * 0.66, wy, Math.max(1, cw * 0.018), wh);
+      // darker strip along upper edge of each window
+      ctx.fillStyle = 'rgba(38,40,46,0.9)';
+      ctx.fillRect(wx, wy, ww, Math.max(1, ch * 0.045));
+      // deep spandrel band under each window
+      ctx.fillStyle = 'rgba(52,50,48,0.8)';
+      ctx.fillRect(wx, wy + wh, ww, ch * 0.16);
     }
+  }
+  // a few reflected streaks down the building
+  for (let k = 0; k < 4; k++) {
+    const sx = r() * S, sw = 2 + r() * 5;
+    const grad = ctx.createLinearGradient(0, 0, 0, S);
+    grad.addColorStop(0, 'rgba(255,255,255,0)');
+    grad.addColorStop(0.3 + r() * 0.4, 'rgba(255,255,255,0.05)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(sx, 0, sw, S);
   }
 }
 function paintFacadeNight(ctx, S) {
@@ -145,8 +162,8 @@ function paintFacadeNight(ctx, S) {
   ctx.fillRect(0, 0, S, S);
   for (let i = 0; i < ATLAS_COLS; i++) {
     for (let j = 0; j < ATLAS_ROWS; j++) {
-      const wx = i * cw + cw * 0.14, wy = j * ch + ch * 0.16;
-      const ww = cw * 0.72, wh = ch * 0.52;
+      const wx = i * cw + cw * 0.08, wy = j * ch + ch * 0.10;
+      const ww = cw * 0.84, wh = ch * 0.58;
       // sparse warm office lights: whole suites of neighbors lit together
       const suite = r() < 0.22;
       if (suite) {
@@ -155,6 +172,10 @@ function paintFacadeNight(ctx, S) {
         ctx.fillRect(wx, wy, ww, wh);
       } else if (r() < 0.08) {
         ctx.fillStyle = 'rgba(255,215,150,0.8)';
+        ctx.fillRect(wx, wy, ww, wh);
+      } else if (r() < 0.05) {
+        // a few cooler offices
+        ctx.fillStyle = 'rgba(200,220,255,0.7)';
         ctx.fillRect(wx, wy, ww, wh);
       }
     }
@@ -227,7 +248,11 @@ export function buildUrbanBase(scene, atmosphere, renderer) {
   const facadeMats = [new THREE.MeshStandardMaterial({ map: facadeTex, roughness: 0.85, metalness: 0.05 })];
   const facadeNightMats = [new THREE.MeshStandardMaterial({
     map: facadeTex, roughness: 0.85, metalness: 0.05,
-    emissive: 0xffc070, emissiveMap: facadeNightTex, emissiveIntensity: 0,
+    emissive: 0xffd9a0, emissiveMap: facadeNightTex, emissiveIntensity: 0,
+  })];
+  const facadeDuskMats = [new THREE.MeshStandardMaterial({
+    map: facadeTex, roughness: 0.85, metalness: 0.05,
+    emissive: 0xffd9a0, emissiveMap: facadeNightTex, emissiveIntensity: 0.35,
   })];
   const roofMat = new THREE.MeshStandardMaterial({ color: 0x3c3a38, roughness: 0.95, metalness: 0.02 });
   const roofMat2 = new THREE.MeshStandardMaterial({ color: 0x4a4642, roughness: 0.95, metalness: 0.02 });
@@ -240,10 +265,21 @@ export function buildUrbanBase(scene, atmosphere, renderer) {
   const roofGeo = new THREE.BoxGeometry(1, 1, 1);
   const transforms = [], roofTransforms = [];
   const roofTall = [];
-  const placed = []; // AABBs for overlap rejection
-  const overlaps = (x, z, w, d) => placed.some(b =>
-    x - w / 2 < b.x + b.w / 2 && x + w / 2 > b.x - b.w / 2 &&
-    z - d / 2 < b.z + b.d / 2 && z + d / 2 > b.z - b.d / 2);
+  const placed = []; // OBBs for overlap rejection (full rotated footprint)
+  const overlaps = (x, z, w, d, ry) => placed.some(b => {
+    // SAT test of two rotated rectangles
+    const c1x = Math.cos(ry), s1x = Math.sin(ry), c2x = Math.cos(b.ry), s2x = Math.sin(b.ry);
+    const hw1 = w / 2, hd1 = d / 2, hw2 = b.w / 2, hd2 = b.d / 2;
+    const dx = x - b.x, dz = z - b.z;
+    const axes = [[c1x, s1x], [-s1x, c1x], [c2x, s2x], [-s2x, c2x]];
+    for (const [ax, az] of axes) {
+      const proj1 = Math.abs(dx * ax + dz * az);
+      const r1 = hw1 * Math.abs(c1x * ax + s1x * az) + hd1 * Math.abs(-s1x * ax + c1x * az);
+      const r2 = hw2 * Math.abs(c2x * ax + s2x * az) + hd2 * Math.abs(-s2x * ax + c2x * az);
+      if (proj1 > r1 + r2) return false;
+    }
+    return true;
+  });
   const nearLandmark = (x, z) =>
     (x > -56 && x < 56 && z > -52 && z < 21) ||          // palace + immediately behind
     (x > -152 && x < -22 && z > -165 && z < -106);      // behind stadium
@@ -257,23 +293,36 @@ export function buildUrbanBase(scene, atmosphere, renderer) {
       if (r() < 0.10) continue;
       const pair = r() < 0.45;
       const lots = pair
-        ? [[cx - (GRID / 4) * (0.6 + r() * 0.4), cz], [cx + (GRID / 4) * (0.6 + r() * 0.4), cz]]
+        ? [[cx - (GRID / 4) * (0.5 + r() * 0.3), cz], [cx + (GRID / 4) * (0.5 + r() * 0.3), cz]]
         : [[cx + (r() - 0.5) * 3, cz + (r() - 0.5) * 3]];
       for (const [lx, lz] of lots) {
         if (inPlot(lx, lz, 1)) continue;
+        // keep clear of future phone camera near (96,34,141)
+        if (Math.hypot(lx - 96, lz - 141) < 18) continue;
         const setback = 2.5 + r() * 2;
-        const w = Math.min(GRID - 2 * setback, 7 + r() * 9);
+        const w = Math.min(GRID - 2 * setback, pair ? 5 + r() * 6 : 7 + r() * 9);
         const d = Math.min(GRID - 2 * setback, 7 + r() * 9);
-        if (overlaps(lx, lz, w, d)) continue;
+        const ry = r() < 0.85 ? 0 : Math.PI / 2;
+        if (overlaps(lx, lz, w, d, ry)) continue;
+        // reject any building whose full rotated footprint crosses the
+        // central boulevard (X -4..4), the wide avenue (Z 1..23) or a PLOT
+        const sw = ry ? d / 2 : w / 2, sd = ry ? w / 2 : d / 2;
+        if (lx + sw > -4.25 && lx - sw < 4.25) continue;
+        if (lz + sd > 0.75 && lz - sd < 23.25) continue;
+        if (PLOTS.some(p => lx + sw > p.x0 - 0.25 && lx - sw < p.x1 + 0.25 &&
+                            lz + sd > p.z0 - 0.25 && lz - sd < p.z1 + 0.25)) continue;
         let maxH = 14 + r() * 26;
         const distC = Math.hypot(lx, lz);
         if (nearLandmark(lx, lz)) maxH = Math.min(maxH, 4 + r() * 4); // mostly low 4..8
         else if (distC < 160) maxH = Math.min(maxH, 10 + r() * 14);
         if (inLowZone(lx, lz)) maxH = Math.min(maxH, 6);
         if (distC > 500) maxH = Math.min(maxH, 8 + r() * 10);
-        const h = 4 + r() * maxH;
-        const ry = r() < 0.85 ? 0 : Math.PI / 2;
-        placed.push({ x: lx, z: lz, w, d });
+        let h = 4 + r() * maxH;
+        // low zones behind monuments: cap final height after adding base 4
+        if (inLowZone(lx, lz) || nearLandmark(lx, lz)) h = Math.min(h, 4 + maxH);
+        // low surrounding neighborhoods: cap final height at 6 after base
+        if (Math.abs(lx) > 64 && Math.abs(lx) < 136 && lz > 38 && lz < 129) h = Math.min(h, 6);
+        placed.push({ x: lx, z: lz, w, d, ry });
         transforms.push({ x: lx, y: 0, z: lz, ry, sx: w, sy: h, sz: d });
         const rh = 0.5 + r() * 0.4;
         roofTransforms.push({ x: lx, y: h, z: lz, ry, sx: w * 0.92, sy: rh, sz: d * 0.92 });
@@ -281,7 +330,7 @@ export function buildUrbanBase(scene, atmosphere, renderer) {
       }
     }
   }
-  const bldgs = new THREE.InstancedMesh(boxGeo, facadeMats[0], transforms.length);
+  const bldgs = new THREE.InstancedMesh(boxGeo, facadeDuskMats[0], transforms.length);
   const roofs = new THREE.InstancedMesh(roofGeo, roofMat, roofTransforms.length);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3();
   const eul = new THREE.Euler();
@@ -309,10 +358,16 @@ export function buildUrbanBase(scene, atmosphere, renderer) {
   const toneCol = new THREE.Color();
   const tonePalette = [0x9aa4b0, 0xb8bcc0, 0xc2b8a4, 0x8a8f96]; // blue-grey, silver, sandstone, slate
   transforms.forEach((t, i) => {
-    uvScaleArr[i * 4] = Math.max(t.sx, t.sz) / 36;
-    uvScaleArr[i * 4 + 1] = t.sy / 56;
-    uvScaleArr[i * 4 + 2] = (i * 0.37) % 1;   // vary starting column
-    uvScaleArr[i * 4 + 3] = (i * 0.61) % 1;   // vary starting row
+    // one atlas repeat = 10.8 units wide x 12.6 units high (10 cols x 12 floors)
+    // each window column ~1.08u, each floor ~1.05u; round to whole counts
+    const cols = Math.max(1, Math.round(t.sx / 1.08));
+    const floors = Math.max(1, Math.round(t.sy / 1.05));
+    // vMapUv is 0..1 over the face; multiply by (cols/10, floors/12) so the
+    // atlas tiles exactly cols x floors times across the building face.
+    uvScaleArr[i * 4] = cols / ATLAS_COLS;
+    uvScaleArr[i * 4 + 1] = floors / ATLAS_ROWS;
+    uvScaleArr[i * 4 + 2] = Math.floor((i * 0.37) % ATLAS_COLS) / ATLAS_COLS;   // whole column offset
+    uvScaleArr[i * 4 + 3] = Math.floor((i * 0.61) % ATLAS_ROWS) / ATLAS_ROWS;   // whole floor offset
     toneCol.setHex(tonePalette[i % tonePalette.length]);
     // taper tone darker toward the bottom to anchor walls
     toneCol.multiplyScalar(0.82 + 0.18 * Math.min(1, t.sy / 30));
@@ -337,6 +392,7 @@ export function buildUrbanBase(scene, atmosphere, renderer) {
   };
   facadeMats.forEach(patchFacadeMat);
   facadeNightMats.forEach(patchFacadeMat);
+  facadeDuskMats.forEach(patchFacadeMat);
   // varied low cooling / lift housings on larger roofs
   if (roofTall.length) {
     const housingSpecs = [];
@@ -397,9 +453,9 @@ export function buildUrbanBase(scene, atmosphere, renderer) {
     [1.0, -0.9, 0.3, -0.5],
   ]);
   crownGeo.scale(1, 1.15, 1);
-  crownGeo.translate(0, 4.6, 0);
+  crownGeo.translate(0, 3.85, 0);
   const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5a4632, roughness: 0.95 });
-  const crownMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, flatShading: true });
+  const crownMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, flatShading: false });
   const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, treeSpots.length);
   const crowns = new THREE.InstancedMesh(crownGeo, crownMat, treeSpots.length);
   const crownTones = [0x4a6b3a, 0x557a42, 0x3f5f34, 0x5d7a4a];
@@ -445,10 +501,9 @@ export function buildUrbanBase(scene, atmosphere, renderer) {
   atmosphere.onArtificialChange(lampUpdate);
 
   // traffic: small cars on Chang'an, long axis along X travel, one direction per lane
-  const carGeo = new THREE.BoxGeometry(4.2, 0.8, 1.7);
-  carGeo.translate(0, 0.5, 0);
-  const carMat = new THREE.MeshStandardMaterial({ color: 0x888888, roughness: 0.5, metalness: 0.4, emissive: 0xff9944, emissiveIntensity: 0.3 });
-  carMat.toneMapped = false; // warm car lights stay visible at night
+  const carGeo = new THREE.BoxGeometry(1.22, 0.34, 0.49);
+  carGeo.translate(0, 0.17, 0);
+  const carMat = new THREE.MeshStandardMaterial({ color: 0x888888, roughness: 0.5, metalness: 0.4, emissive: 0xff9944, emissiveIntensity: 0.15 });
   const N = 42;
   const cars = new THREE.InstancedMesh(carGeo, carMat, N);
   const carState = [];
@@ -465,8 +520,8 @@ export function buildUrbanBase(scene, atmosphere, renderer) {
   cars.instanceColor.needsUpdate = true;
   cars.castShadow = true;
   group.add(cars);
-  const carProxy = { intensity: 0.3 };
-  atmosphere.registerArtificial(carProxy, { dusk: 0.3, day: 0, night: 2.4 });
+  const carProxy = { intensity: 0.15 };
+  atmosphere.registerArtificial(carProxy, { dusk: 0.15, day: 0, night: 0.6 });
   const carUpdate = () => { carMat.emissiveIntensity = carProxy.intensity; };
   atmosphere.onArtificialChange(carUpdate);
 
@@ -476,9 +531,14 @@ export function buildUrbanBase(scene, atmosphere, renderer) {
       c.x += c.v * dt;
       if (c.x > EXT) c.x = -EXT;
       if (c.x < -EXT) c.x = EXT;
+      // mask car instances in the future CBD plot (X 38..136)
+      if (c.x > 38 && c.x < 136) {
+        s.set(0, 0, 0);
+      } else {
+        s.set(1, 1, 1);
+      }
       p.set(c.x, 0, 12 + c.lane);
       q.setFromEuler(eul.set(0, c.v > 0 ? 0 : Math.PI, 0));
-      s.set(1, 1, 1);
       m4.compose(p, q, s);
       cars.setMatrixAt(i, m4);
     }
@@ -487,12 +547,14 @@ export function buildUrbanBase(scene, atmosphere, renderer) {
 
   function onModeChange() {
     const mode = atmosphere.mode;
-    bldgs.material = mode === 'night' ? facadeNightMats[0] : facadeMats[0];
+    bldgs.material = mode === 'night' ? facadeNightMats[0] : mode === 'dusk' ? facadeDuskMats[0] : facadeMats[0];
     // warm office lights: luminous at night, subtle at dusk, off in day
-    facadeNightMats.forEach(m => { m.emissiveIntensity = mode === 'night' ? 2.2 : mode === 'dusk' ? 0.55 : 0; });
+    facadeNightMats.forEach(m => { m.emissiveIntensity = mode === 'night' ? 1.05 : 0; });
+    facadeDuskMats.forEach(m => { m.emissiveIntensity = mode === 'dusk' ? 0.135 : 0; });
     lampUpdate(); carUpdate();
   }
   atmosphere.onModeChange(onModeChange);
+  onModeChange(); // apply initial mode immediately during setup
 
   scene.add(group);
   return { group, update, onModeChange };
