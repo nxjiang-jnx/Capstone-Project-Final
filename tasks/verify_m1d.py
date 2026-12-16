@@ -33,12 +33,12 @@ def overlaps(a,b):
             a[3]>b[2]+.005 and a[2]<b[3]-.005)
 
 
-def check_lots(data):
+def check_lots(data, *, plots=PLOTS):
     if not data or data["count"]<1400:
         return ["Retain the dense instanced urban_base with its aUvScale transform"]
     errors=[]
     lots=data["lots"]
-    for key, bounds in PLOTS.items():
+    for key, bounds in plots.items():
         hits=[a for a in lots if overlaps(a,bounds)]
         if hits:
             example=[round(v,1) for v in hits[0][:4]]

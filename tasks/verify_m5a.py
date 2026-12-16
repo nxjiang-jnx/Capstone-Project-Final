@@ -1,7 +1,8 @@
 """Regression check for broad-phase culling during the initial city build."""
 
 from verify_common import assert_base_health, assert_composition, finish_verify, run_inspect
-from verify_m1d import EXTENTS, check_lots
+from verify_m1d import EXTENTS, PLOTS, check_lots
+from verify_m2d import WORLD_PROBE, check_location
 
 BUILD_PROBE = """() => {
     const data=(""" + EXTENTS + """)();
@@ -13,7 +14,8 @@ BUILD_PROBE = """() => {
     const matrix=walls.instanceMatrix.array;
     let hash=2166136261;
     for(const value of matrix)hash=Math.imul(hash^Math.round(value*1000),16777619);
-    return {...data,fingerprint:(hash>>>0).toString(16),timeMs:Math.round(performance.now())};
+    const district=(""" + WORLD_PROBE + """)();
+    return {...district,...data,fingerprint:(hash>>>0).toString(16),timeMs:Math.round(performance.now())};
 }"""
 
 
@@ -29,7 +31,12 @@ def main():
         assert_composition(frames[0], "forbidden_city", errors)
         assert_composition(frames[1], "cbd", errors)
         dusk, night = [frame.get("measurement") or {} for frame in frames[1:]]
-        errors.extend(check_lots(dusk))
+        # M2d split the panorama into separate local coordinate systems.
+        # Validate isolation and the actual reserved plots in the urban one.
+        for p, frame in zip(stops, frames):
+            check_location(frame,p,errors)
+        streets = {key:PLOTS[key] for key in ("cbd","avenue","boulevard")}
+        errors.extend(check_lots(dusk, plots=streets))
         for data in (dusk, night):
             print("City", data.get("count"), data.get("fingerprint"), data.get("timeMs"))
             # Reference layout captured in the unoptimized SDK city at ec5ad9d.
