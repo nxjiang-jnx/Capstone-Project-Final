@@ -18,6 +18,8 @@ case "$stage" in
   1b) name=city_light ;;
   1c) name=streets ;;
   2a) name=taihe ;;
+  2b) name=terrace ;;
+  2c) name=eaves ;;
   2) name=forbidden_city ;;
   3a) name=cctv ;;
   3) name=cbd ;;

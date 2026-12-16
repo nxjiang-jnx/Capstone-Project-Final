@@ -270,6 +270,7 @@ def inspect_web_page(
     timeout_ms: int = 50000,
     wait_ready_ms: int = 30000,
     portrait: bool = False,
+    measurement: str | None = None,
 ) -> dict[str, Any]:
     """Serve product_dir over localhost and run Three.js geometric + visual checks via Playwright."""
     gallery = entry == "sdk_gallery.html"
@@ -414,6 +415,10 @@ def inspect_web_page(
                         },
                         "screenshot": str(shot_path),
                     }
+                    # Only trusted, read-only verifiers can supply an additional
+                    # geometric measurement. It is absent from the model tools.
+                    if measurement:
+                        view_reports[tag]["measurement"] = page.evaluate(measurement)
             finally:
                 browser.close()
     finally:

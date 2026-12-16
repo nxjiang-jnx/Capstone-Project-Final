@@ -23,6 +23,7 @@ def run_inspect(
     views: list[str] | None = None,
     mode: str | None = None,
     portrait: bool = False,
+    measurement: str | None = None,
 ) -> dict[str, Any]:
     shots_dir = ROOT / "traces" / "verify_shots" / shot_subdir
     res = inspect_web_page(
@@ -33,6 +34,7 @@ def run_inspect(
         views=views,
         mode=mode,
         portrait=portrait,
+        measurement=measurement,
     )
     return res
 
