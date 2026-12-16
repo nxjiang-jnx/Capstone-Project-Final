@@ -14,6 +14,7 @@ from harness.cli import main as cli_main
 from harness.llm_client import LLMResponse
 from harness.loop import CodingAgentLoop, RunConfig
 from harness.sandbox import WorkspaceSandbox
+from harness.tools import ToolRegistry
 from harness.tracer import TraceLogger
 from unittest.mock import Mock
 
@@ -65,6 +66,28 @@ class _LoopMockHandler(BaseHTTPRequestHandler):
 
 
 class AgentLoopTest(unittest.TestCase):
+    def test_noop_and_indent_mismatch_do_not_claim_success(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tool = ToolRegistry(WorkspaceSandbox(tmp))
+            target = "product/sample"
+            original = "first\n  second\n"
+            self.assertEqual(tool.execute("write_file", dict(path=target,content=original))[1], 0)
+            tool.reviewed = True
+            for search, replacement, hint in [
+                    ("second", "second", "No change"),
+                    ("", "text", "non-empty"),
+                    ("    second", "third", "line 2")]:
+                out, status, changed, _ = tool.execute(
+                    "edit_file", dict(path=target,search=search,replace=replacement))
+                self.assertNotEqual(status, 0)
+                self.assertIn(hint, out)
+                self.assertEqual(changed, [])
+                self.assertTrue(tool.reviewed)
+                self.assertEqual((Path(tmp)/target).read_text(), original)
+            self.assertEqual(tool.execute(
+                "edit_file", dict(path=target,search="  second",replace="  third"))[1], 0)
+            self.assertFalse(tool.reviewed)
+
     def test_capture_stall_records_every_result_before_closing(self):
         with tempfile.TemporaryDirectory() as tmp:
             tracer = TraceLogger(Path(tmp)/"traces", run_id="slow", module="test", base_url="")

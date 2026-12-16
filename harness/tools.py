@@ -152,9 +152,19 @@ class ToolRegistry:
         target = self.sandbox.resolve_write_path(path)
         if not target.is_file():
             return f"File not found: {path}", 1
+        if not search or search == replace:
+            return (f"No change to {path}. Supply a non-empty SEARCH and a different replacement. "
+                    "If the intended text is already present, inspect the result or move to the next issue."), 1
         text = target.read_text(encoding="utf-8", errors="replace")
         count = text.count(search)
         if count == 0:
+            # A whitespace mismatch should elicit a new exact edit. Do not
+            # silently rewrite a different span or change the logged request.
+            needle = search.strip()
+            if needle and needle != search and text.count(needle) == 1:
+                line = text[:text.index(needle)].count("\n") + 1
+                return (f"SEARCH block not found in {path}. A unique match at line {line} differs "
+                        "in surrounding whitespace. Read that line and use its exact indentation."), 1
             return f"SEARCH block not found in {path} ({len(text.splitlines())} lines). Use read_file to verify exact text.", 1
         if count > 1:
             return f"SEARCH block matched {count} times in {path}; include more context lines to make it unique.", 1

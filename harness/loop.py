@@ -179,6 +179,13 @@ class CodingAgentLoop:
                 if note is not None:
                     observations += 1
                     messages.append({"role": "user", "content": note})
+            remaining = self.config.max_steps - step + 1
+            if self.config.max_steps >= 25 and remaining in (9, 3):
+                messages.append({"role": "user", "content": (
+                    f"[Harness budget] {remaining} model turns left, including this one. "
+                    "Finish critical repairs, review the latest output, and reserve a final "
+                    "answer without tool calls to trigger the verifier."
+                )})
             est_prompt = max(estimate_tokens(messages) + 1400, last_prompt_toks + 600)
             turn_max_tokens = max(
                 1024,
