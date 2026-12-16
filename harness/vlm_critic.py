@@ -38,6 +38,7 @@ _STAGE_SUBJECTS = {
     "m2b-terrace": "Review the terrace, stairs and ramp of the existing Taihe Hall. Its roof and columns must remain visible.",
     "m2c-eaves": "Existing Taihe Hall including its terrace. Review painted eaves, plaque, timberwork and lighting. The outer palace follows next.",
     "m1c-streets": "Distant windows, streets, ridges and sunlight around Taihe Hall. Other clear areas are reserved for future districts.",
+    "m1d-blocks": "Check low-rise neighborhoods on both sides of the imperial precinct, the clear boulevard and evening lights. The CBD and Olympic sites await construction.",
     "m2-forbidden-city": "The imperial precinct, including Taihe Hall, gate, bridges and palace silhouette.",
     "m3a-cctv": "CCTV loop, angled legs, overhang and podium. Other CBD towers follow next.",
     "m3-cbd": "The CBD skyline with the broad CCTV opening and the flared crown of CITIC Tower.",

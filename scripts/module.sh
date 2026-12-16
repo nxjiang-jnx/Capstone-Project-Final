@@ -17,6 +17,7 @@ case "$stage" in
   1) name=foundation ;;
   1b) name=city_light ;;
   1c) name=streets ;;
+  1d) name=blocks ;;
   2a) name=taihe ;;
   2b) name=terrace ;;
   2c) name=eaves ;;
