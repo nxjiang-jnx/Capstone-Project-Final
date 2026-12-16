@@ -395,7 +395,9 @@ def inspect_web_page(
                     if phone:
                         suffix += "_portrait"
                     shot_path = shots_dir / f"shot_{tag}{suffix}.png"
-                    page.screenshot(path=str(shot_path))
+                    # A software WebGL frame can remain queued behind outstanding
+                    # draws on a shared Spark. This changes only the capture deadline.
+                    page.screenshot(path=str(shot_path), timeout=90000)
                     screenshots.append(str(shot_path))
 
                     vis_stats, thumb_vec = _analyze_image(shot_path)

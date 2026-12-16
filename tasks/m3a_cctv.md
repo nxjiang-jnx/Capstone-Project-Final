@@ -21,6 +21,8 @@ Each row below supplies the local lower and upper sections, then the diagrid pit
 
 ## Forecourt and night
 
+The desktop location switch is live. Two small context fixes in js/urban_base.js matter for this shot. The first PLOTS array still reserves two empty grey rectangles for the former palace and park. They are completely separate locations now. Keep only the CBD plot (38..136, -66..21) in that one array so the ordinary low blocks and streets fill the other two voids. Keep LOWZONES. At building placement, near the final height caps around line 325, keep the background skyline low in the sightline through the CCTV opening. Limit final heights behind the loop to 9 units in X -12 to 76, Z -245 to -66. Preserve the current street clearance, current rooftops and road markings. Do not change other districts.
+
 Connect the feet with an L-shaped podium no taller than 5 on the rear and west edges, garden roofs and a recessed entrance. A shaded plaza and a few planted terraces establish scale. Keep a clear central void from y=6 to 31. Glazed apertures and a few warm lamps may catch the underside, enough to show depth. Avoid oversaturated neon and glowing outlines. Use existing atmosphere hooks.
 
 One file per response. Inspect positions [.48,.55], then .48 in day. Check uninterrupted sky through the angled legs, silhouette, diagrid, lighting, camera framing and joins. Keep the surrounding plot free for the later district. Resolve defects and finish briefly for automatic acceptance.

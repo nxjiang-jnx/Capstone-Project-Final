@@ -79,7 +79,7 @@ def check_page(page: Page, url: str, shots: Path, result: dict) -> None:
 
     def shot(name: str) -> Path:
         dest = shots / f"{name}.png"
-        page.screenshot(path=dest)
+        page.screenshot(path=dest, timeout=90000)
         result["screenshots"].append(str(dest))
         return dest
 
@@ -215,7 +215,7 @@ def verify_interactions() -> dict:
                     check_page(page, origin + "index.html", shots, result)
                 except Exception as exc:
                     errors.append(f"{type(exc).__name__}: {exc}")
-                    page.screenshot(path=shots / "failure.png")
+                    page.screenshot(path=shots / "failure.png", timeout=90000)
                     result["screenshots"].append(str(shots / "failure.png"))
                 finally:
                     browser.close()

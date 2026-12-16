@@ -36,6 +36,11 @@ mode=3d
 steps=68
 tokens=1250000
 timeout=12600
+verify_limit=900
+if [[ $stage == 4b || $stage == 5* ]]; then
+  # Eleven camera views at full desktop resolution plus real input on SwiftShader.
+  verify_limit=1800
+fi
 if [[ $stage == 0* ]]; then
   mode=sdk
   steps=42
@@ -112,7 +117,7 @@ echo "Run $run at $(git -C "$ws" rev-parse HEAD)"
   "$python" -u -m harness --mode "$mode" --vlm-review --module "$module" --run-id "$run" \
     --traces-root "$root/traces" --task-file "tasks/m${stage}_$name.md" --task "$extra" \
     --max-steps "$steps" --max-time "${MODULE_TIMEOUT:-$timeout}" --max-tokens "$tokens" --max-output-tokens 8192 \
-    --verify-cmd "python3 tasks/verify_m$stage.py" --verify-timeout "${VERIFY_TIMEOUT:-900}"
+    --verify-cmd "python3 tasks/verify_m$stage.py" --verify-timeout "${VERIFY_TIMEOUT:-$verify_limit}"
 ) 2>&1 | tee "$root/traces/$run.log"
 # Keep the exact Harness commit, even if specifications have advanced in main.
 git merge --no-edit "$(git -C "$ws" rev-parse HEAD)"
