@@ -8,11 +8,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from verify_common import assert_base_health, assert_composition, assert_landmark, finish_verify, run_inspect
 from verify_interactions import verify_interactions
+from verify_m2d import WORLD_PROBE, check_location
 
 
 def main() -> int:
     errors: list[str] = []
-    res = run_inspect("m5_scroll", positions=[0.0, 0.25, 0.55, 0.82, 1.0])
+    res = run_inspect("m5_scroll", positions=[0.0, 0.25, 0.55, 0.82, 1.0], measurement=WORLD_PROBE)
     assert_base_health(res, errors)
 
     # All 3 Beijing landmark clusters intact
@@ -31,6 +32,7 @@ def main() -> int:
     for tag, chapter in expected.items():
         vr = res.get("views", {}).get(tag, {})
         state = vr.get("app_state") or {}
+        check_location(vr, int(tag[1:])/100, errors)
         if state.get("chapter") != chapter:
             errors.append(f"{tag}: expected {chapter}, got {state.get('chapter')}")
         if chapter in ("forbidden_city", "cbd", "olympic"):

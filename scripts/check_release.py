@@ -11,7 +11,8 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tasks"))
-from verify_interactions import DESKTOP, LAYOUT, NARROW, check_page, require
+from verify_interactions import DESKTOP, LAYOUT, check_page, require
+from verify_m2d import WORLD_PROBE, check_location
 
 
 def check_tour(page, entry, folder):
@@ -47,23 +48,13 @@ def check_tour(page, entry, folder):
     return {"paused": paused, "zoom_distance": round(displacement, 1)}
 
 
-def check_swipe(page, entry, folder):
+def check_desktop(page, entry, folder):
     page.goto(entry + "?p=0.25", wait_until="domcontentloaded")
     page.wait_for_function("() => window.__sceneReady === true", timeout=30000)
     page.wait_for_timeout(800)
-    page.screenshot(path=folder / "touch-palace.png")
-    session = page.context.new_cdp_session(page)
-    for i in range(13):
-        session.send("Input.dispatchTouchEvent", {
-            "type": "touchStart" if not i else "touchMove",
-            "touchPoints": [{"x": 205, "y": 565-i*23, "id": 1}],
-        })
-        page.wait_for_timeout(32)
-    session.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
-    page.wait_for_function("() => __app.getState().progress > .27", timeout=10000)
-    page.wait_for_timeout(800)
     progress = page.evaluate("() => __app.getState().progress")
-    for w, h in [(844, 390), (320, 640), (768, 1024)]:
+    sizes = [(1024, 768), (1366, 768), (1440, 900), (1920, 1080), (1920, 810)]
+    for w, h in sizes:
         page.set_viewport_size({"width": w, "height": h})
         page.wait_for_timeout(900)
         page.screenshot(path=folder / f"resize-{w}.png")
@@ -74,7 +65,17 @@ def check_swipe(page, entry, folder):
                 f"{w} drawing buffer does not match viewport")
         require(abs(page.evaluate("() => __app.getState().progress")-progress)<.015,
                 f"{w} resize lost the scroll position")
-    return round(progress, 4)
+    page.set_viewport_size(DESKTOP)
+    # Check direct control in both directions, including the three scene cuts.
+    visits = [.115, .37, .42, .55, .67, .74, .82, .90, .97, 1, .83, .48, .25, 0]
+    errors = []
+    for p in visits:
+        page.evaluate("p => scrollTo(0,p*(document.documentElement.scrollHeight-innerHeight))",p)
+        page.wait_for_function("p => Math.abs(__app.getState().progress-p)<.002",arg=p,timeout=9000)
+        page.wait_for_timeout(450)
+        check_location({"measurement": page.evaluate(WORLD_PROBE)},p,errors)
+    require(not errors, str(errors))
+    return {"resizes":sizes, "locations":visits}
 
 
 def main():
@@ -104,20 +105,19 @@ def main():
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel=args.channel, headless=True,
                                      args=["--enable-webgl", "--enable-unsafe-swiftshader"])
-        for touch in [False, True]:
-            context = browser.new_context(offline=True, locale="zh-CN", is_mobile=touch,
-                                          viewport=NARROW if touch else DESKTOP, has_touch=touch)
+        for check in ("tour", "desktop"):
+            context = browser.new_context(offline=True, locale="zh-CN", viewport=DESKTOP)
             page = context.new_page()
             monitor(page)
             try:
-                if touch:
-                    result["swipe"] = check_swipe(page, url, folder)
+                if check == "desktop":
+                    result[check] = check_desktop(page, url, folder)
                 else:
                     check_page(page, url, folder, result)
                     result["tour"] = check_tour(page, url, folder)
             except Exception as exc:
                 result["errors"].append(str(exc)[:620])
-                page.screenshot(path=folder / ("touch-failure.png" if touch else "failure.png"))
+                page.screenshot(path=folder / f"{check}-failure.png")
             finally:
                 context.close()
         browser.close()

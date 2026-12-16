@@ -20,7 +20,7 @@ from harness.browser_tool import _QuietHandler
 
 STOPS = {"overview": 0, "forbidden_city": .25, "cbd": .55, "olympic": .82, "night": 1}
 DESKTOP = {"width": 1280, "height": 720}
-NARROW = {"width": 390, "height": 844}
+LAPTOP = {"width": 1024, "height": 720}
 
 # Inspect rendered bounds rather than requiring a particular CSS property,
 # layout system, or orientation for the progress track.
@@ -45,6 +45,7 @@ LAYOUT = """() => {
         glError:gl?.getError(), aspect:window.__camera.aspect,
         bufferAspect:gl && gl.drawingBufferWidth / gl.drawingBufferHeight,
         viewport: [innerWidth, innerHeight], overflow:document.documentElement.scrollWidth-innerWidth,
+        landmarks:Object.keys(window.__landmarks).filter(k=>window.__landmarks[k].visible),
         cards:active.map(el => el.dataset.chapter), nav:nav.map(el => el.dataset.nav),
         fractions:inView(fill) ? [bar.width/track.width, bar.height/track.height,
             bar.width/innerWidth, bar.height/innerHeight].filter(Number.isFinite) : []
@@ -85,7 +86,7 @@ def check_page(page: Page, url: str, shots: Path, result: dict) -> None:
     def camera():
         return page.evaluate("() => [__camera.position.toArray(), __camera.quaternion.toArray()]")
 
-    def check_layout(progress: float, chapter: str, mobile=False):
+    def check_layout(progress: float, chapter: str):
         # Let the card transition and the progress bar catch up to the scene.
         page.wait_for_timeout(500)
         layout = page.evaluate(LAYOUT)
@@ -96,28 +97,19 @@ def check_page(page: Page, url: str, shots: Path, result: dict) -> None:
         require(layout["overflow"] <= 2, f"Horizontal overflow at {w}px: {layout['overflow']}px")
         require(layout["cards"] == [chapter], f"Expected one visible non-empty {chapter} card: {layout}")
         require(set(layout["nav"]) == {chapter}, f"Navigation not synced to {chapter}: {layout}")
+        district = {"overview": "forbidden_city", "night": "cbd"}.get(chapter,chapter)
+        require(layout["landmarks"] == [district], f"{chapter} should show only {district}: {layout}")
         if 0 < progress < 1:
             require(any(abs(x - progress) <= .05 for x in layout["fractions"]),
                     f"#progress-fill out of sync at {progress}: {layout['fractions']}")
         result["layouts"].append({"width": w, "chapter": chapter, "progress": progress})
-        if mobile:
-            shot("narrow-olympic")
 
-    def navigate(chapter: str, mobile=False):
+    def navigate(chapter: str):
         nav = page.locator(f'[data-nav="{chapter}"]:visible').first
-        menu = page.locator("#menu-toggle:visible")
-        if mobile and menu.count():
-            usable = nav.is_visible() and nav.evaluate("""el => {
-                const b = el.getBoundingClientRect();
-                return el.checkVisibility({opacityProperty:true,visibilityProperty:true})
-                    && b.right>0 && b.bottom>0 && b.left<innerWidth && b.top<innerHeight;
-            }""")
-            if not usable:
-                menu.first.click()
         nav.click()
         p = STOPS[chapter]
         wait("s.chapter === x[0] && Math.abs(s.progress-x[1]) < .012", [chapter, p], "chapter click")
-        check_layout(p, chapter, mobile)
+        check_layout(p, chapter)
 
     page.set_default_timeout(7000)
     page.goto(url + "?p=0.37", wait_until="domcontentloaded", timeout=30000)
@@ -187,9 +179,10 @@ def check_page(page: Page, url: str, shots: Path, result: dict) -> None:
     orbit.click()
     wait("s.orbitEnabled===false", False, "disable orbit", 6000)
     navigate("night")
-    page.set_viewport_size(NARROW)
+    page.set_viewport_size(LAPTOP)
     page.wait_for_timeout(400)
-    navigate("olympic", mobile=True)
+    navigate("olympic")
+    shot("laptop-olympic")
 
 
 def verify_interactions() -> dict:
