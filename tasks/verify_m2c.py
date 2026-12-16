@@ -2,6 +2,7 @@
 from PIL import Image, ImageStat
 
 from verify_common import assert_base_health, assert_composition, finish_verify, run_inspect
+from verify_m2b import TERRACE_PROBE, check_edges
 
 PLAQUE_PROBE = """() => {
     const T=window.__THREE;
@@ -52,13 +53,15 @@ def main():
     problems, shots = [], []
     for mode in ("dusk", "night", "day"):
         render = run_inspect("m2c", mode=mode, positions=[.25,.305] if mode=="dusk" else [.25],
-                             measurement=PLAQUE_PROBE)
+                             measurement=TERRACE_PROBE if mode=="day" else PLAQUE_PROBE)
         assert_base_health(render, problems)
         shots.extend(render.get("screenshots", []))
         hero = render["views"].get("p025", {})
         assert_composition(hero, "forbidden_city", problems)
         if mode in ("dusk", "night") and hero.get("screenshot"):
             problems.extend(lighting(hero["screenshot"],mode=="night"))
+        if mode == "day":
+            problems.extend(check_edges(hero.get("measurement")))
         if mode == "dusk":
             for key, frame in render["views"].items():
                 marker = frame.get("measurement")

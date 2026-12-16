@@ -1,6 +1,13 @@
 # M2c · Painted timber in sunset light
 
-First todo_write. The terrace is already repaired. Use small edit_file patches only in forbidden_city_timber.js, forbidden_city.js and the registration lines in main.js. Preserve camera keys, posts, dimensions, SDK components and terrace. The empty palace surroundings are reserved for later.
+First todo_write. Use small edit_file patches in forbidden_city_timber.js, forbidden_city.js and the registration lines in main.js. Preserve camera keys, dimensions, SDK components and the repaired stairs. The empty palace surroundings are reserved for later.
+
+## Finish the stone edges
+
+Two small corrections in forbidden_city_stone.js before working on the timber. Read the helper around lines 54 to 83 and the tier loop around lines 96 to 170.
+
+* The balustradeRun endpoint condition also removes EVERY interior post on the sides and back. Always place the interior posts with finials. Give the single north run both endpoint posts like the southern runs, and omit only the two endpoints on each east/west run. These corners are shared. Keep the existing rotated side panels and handrails.
+* The paving and body tops are coplanar and flicker. Keep the tier bases at 0, 1.8 and 3.5, body heights 1.74, 1.64 and 1.60 respectively. Set the top of each ivory lip .02 above the respective body and lay the .06 thick paving directly ON top of the body. Finished paving heights 1.80, 3.50, 5.16. Reposition fine grout accordingly. Do not change the steps or their slope.
 
 ## Read geometry before decoration
 
