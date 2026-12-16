@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { createAtmosphere } from './atmosphere.js';
 import { buildUrbanBase } from './urban_base.js';
 import { createTour } from './tour.js';
+import { buildForbiddenCity } from './landmarks/forbidden_city.js';
 
 const canvas = document.getElementById('stage');
 const progressFill = document.getElementById('progress-fill');
@@ -58,7 +59,7 @@ const landmarks = {};
 const updateCallbacks = [];
 function registerLandmark(id, group, update) {
   landmarks[id] = group;
-  scene.add(group);
+  if (!scene.children.includes(group)) scene.add(group);
   if (typeof update === 'function') updateCallbacks.push(update);
   atmosphere.bakeShadows();
 }
@@ -154,3 +155,4 @@ window.__renderer = renderer;
 window.__landmarks = landmarks;
 window.__app = app;
 window.__sceneReady = true;
+buildForbiddenCity(scene, registerLandmark);
