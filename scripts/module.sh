@@ -30,6 +30,7 @@ case "$stage" in
   4b) name=framing ;;
   5) name=scroll_ui ;;
   5b) name=craft ;;
+  5c) name=landscape ;;
   *) echo 'Unknown stage' >&2; exit 2 ;;
 esac
 mode=3d
