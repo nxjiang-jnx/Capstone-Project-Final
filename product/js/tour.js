@@ -162,13 +162,9 @@ export function createTour({ camera, renderer, scene, onProgress }) {
     state.target = p;
     if (snap) {
       state.progress = p;
-      sampleReel(p, _pos, _tgt, _fov);
-      camera.position.copy(_pos);
-      state.lookAt.copy(_tgt);
-      camera.lookAt(_tgt);
-      state.fov = _fov.value;
-      camera.fov = state.fov;
-      camera.updateProjectionMatrix();
+      // numbers and chapter update immediately; the camera pose is applied by
+      // the next tour.update() so a cross-district snap never captures the
+      // outgoing district with the new camera.
     }
     updateChapter(p);
   }

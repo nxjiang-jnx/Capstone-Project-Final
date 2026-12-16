@@ -7,6 +7,7 @@ import { buildForbiddenCity } from './landmarks/forbidden_city.js';
 import { buildCBD } from './landmarks/cbd.js';
 import { buildOlympic } from './landmarks/olympic.js';
 import { createDistricts } from './districts.js';
+import { createUI } from './ui.js';
 
 const canvas = document.getElementById('stage');
 const progressFill = document.getElementById('progress-fill');
@@ -159,6 +160,7 @@ function loop() {
     progressFill.style.width = (tour.state.progress * 100).toFixed(2) + '%';
   }
   renderer.render(scene, camera);
+  if (window.__ui) window.__ui.update(dt);
 }
 
 /* ---------- landmark districts (registered before the first loop call) ---------- */
@@ -179,7 +181,14 @@ const app = {
   setProgress(p) { requestProgress(p); },
   setView(id) {
     const ok = tour.setView(id);
-    if (ok) requestProgress(tour.state.target);
+    if (ok) {
+      requestProgress(tour.state.target);
+      // synchronize the real camera, districts, nav, captions and fill within
+      // the click, before the next (possibly slow) GPU frame:
+      tour.update(0);
+      districts.apply(tour.state.progress);
+      if (window.__ui) window.__ui.update(0);
+    }
     return ok;
   },
   setMode(m) {
@@ -200,3 +209,6 @@ window.__renderer = renderer;
 window.__landmarks = landmarks;
 window.__app = app;
 window.__sceneReady = true;
+
+/* ---------- UI chrome (nav, captions, pins, tour, emblem) ---------- */
+window.__ui = createUI({ app, tour, atmosphere, onFirstFrame: true });
