@@ -123,6 +123,7 @@ class CodingAgentLoop:
         steps_without_write = 0
         has_written_any = False
         pending_check = ""
+        failed_verification = ""
         schemas = self.tools.schemas
         # Each SDK study has exactly one writable file. Once it exists, present
         # the local model with the patch tool for further changes. Re-sending an
@@ -189,6 +190,7 @@ class CodingAgentLoop:
                         step_wrote = True
                         has_written_any = True
                         pending_check = ""
+                        failed_verification = ""
                     elif name == "inspect_page":
                         pending_check = truncate_text(out, max_chars=720) if rc or not self.tools.reviewed else ""
                         last_feedback = truncate_text(out, max_chars=2200)
@@ -203,6 +205,13 @@ class CodingAgentLoop:
                         step=step, tool=name, args=parsed_args, result=out,
                         exit_code=rc, duration_ms=dur_ms, files_changed=changed,
                     )
+                    if failed_verification and name in ("inspect_page", "edit_file", "write_file"):
+                        # New screenshots and failed edits leave the same product
+                        # on disk. Preserve measurements across visual reviews.
+                        last_feedback = failed_verification
+                        pending_check = truncate_text(last_feedback, max_chars=1000)
+                        out += ("\n[Harness] No successful edit since the verifier failed. "
+                                "Check which source lines explain this measurement.\n" + pending_check)
                     if name in ("write_file", "edit_file") and not rc:
                         signature = hashlib.sha256(json.dumps(
                             [name, parsed_args], sort_keys=True, ensure_ascii=False
@@ -308,8 +317,9 @@ class CodingAgentLoop:
                     result=v.output, exit_code=v.returncode, duration_ms=v.duration_ms, files_changed=[],
                 )
                 if v.returncode != 0:
-                    pending_check = truncate_text(v.output, max_chars=720)
+                    pending_check = truncate_text(v.output, max_chars=1000)
                     last_feedback = truncate_text(v.output, max_chars=2200)
+                    failed_verification = last_feedback
                     messages.append({
                         "role": "user",
                         "content": f"Verification failed (exit={v.returncode}):\n{v.output}\nFix the issues and verify again.",

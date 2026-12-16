@@ -65,6 +65,42 @@ class _LoopMockHandler(BaseHTTPRequestHandler):
 
 
 class AgentLoopTest(unittest.TestCase):
+    def test_failed_measurement_survives_visual_review_until_successful_edit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            sandbox = WorkspaceSandbox(tmp)
+            sandbox.run_verifier = Mock(side_effect=[
+                Mock(output="Landing blocked at Z=74.54", returncode=1, duration_ms=20),
+                Mock(output="Passed", returncode=0, duration_ms=20)])
+            client, registry = Mock(), Mock()
+            registry.schemas = []
+            registry.reviewed = True
+            registry.execute.side_effect = [
+                ("Screenshot", 0, [], 2),
+                ("No match", 1, [], 1),
+                ("Updated", 0, ["product/example"], 1),
+                ("Screenshot", 0, [], 2),
+            ]
+
+            def reply(i, name):
+                calls = [] if not name else [{"id": str(i), "type": "function", "function": {
+                    "name": name, "arguments": "{}"}}]
+                return LLMResponse(f"chatcmpl-{i}", {"role": "assistant", "content": "", "tool_calls": calls},
+                                   "", "", calls, {"prompt_tokens": 70, "completion_tokens": 10},
+                                   1, 1, 10, "2026-12-15T00:00:00Z", "2026-12-15T00:00:01Z")
+            client.chat.side_effect = [reply(i, action) for i, action in enumerate(
+                ["", "inspect_page", "edit_file", "edit_file", "inspect_page", ""], 1)]
+            tracer = TraceLogger(Path(tmp)/"traces", run_id="measure", module="test", base_url="")
+            outcome = CodingAgentLoop(client=client, sandbox=sandbox, tracer=tracer, tools=registry,
+                                      config=RunConfig(max_steps=6, verify_cmd="test", auto_commit=False)).run("repair")
+            self.assertEqual(outcome["status"], "completed")
+            events = [json.loads(row) for row in tracer.trace_path.read_text().splitlines()]
+            shots = [e["result"] for e in events if e.get("tool") == "inspect_page"]
+            self.assertEqual(shots, ["Screenshot"] * 2)
+            snapshots = [json.loads((tracer.msgs_dir / Path(e["messages"]).name).read_text())["messages"]
+                         for e in events if e["type"] == "llm"]
+            self.assertEqual(["Z=74.54" in msgs[-1]["content"] for msgs in snapshots[2:]],
+                             [True, True, False, False])
+
     def test_sdk_moves_to_patch_schema_only_after_successful_write(self):
         with tempfile.TemporaryDirectory() as tmp:
             sandbox = WorkspaceSandbox(tmp, allow_sdk=True, sdk_part="bridge")

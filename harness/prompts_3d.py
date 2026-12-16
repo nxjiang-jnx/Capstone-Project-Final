@@ -37,6 +37,9 @@ BUILDER_3D_SYSTEM_PROMPT = (
     "   inspect_page to check WebGL errors, bounding boxes, ground_gap, frustum coverage, AND read the\n"
     "   `vlm_review` multimodal visual critique. Isolate defects and use surgical edit_file patches.\n"
     "   Re-verify after edits. Once clean, return a brief final answer with no tool call to trigger acceptance.\n"
+    "   Use only overview, forbidden_city, cbd, olympic, night for views. Other names show the opening.\n"
+    "   Use numeric positions for close studies. Compare the actual progress and mode to each request.\n"
+    "   Geometry test failures need source corrections. A visual impression cannot measure exact coordinates.\n"
     "7. Code to the current stage. Leave the later stages untouched. No remote calls, mock data for the\n"
     "   inspector, or modifications to the acceptance scripts. All render diagnostics must reflect live state.\n"
 )
