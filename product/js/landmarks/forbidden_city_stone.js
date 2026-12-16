@@ -81,6 +81,7 @@ function balustradeRun(a0, a1, y, fixed, axis, endPost, out) {
 
 export function buildTerrace() {
   const g = new THREE.Group();
+  g.name = 'terrace';
   const r = rng(11);
   const paving = marblePavingTexture(7, 512);
   const relief = reliefTexture(21);

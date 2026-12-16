@@ -108,16 +108,25 @@ function plaqueTexture() {
   }, { srgb: true });
 }
 
-/* mode-synced roof material: neutral base tint, map as emissiveMap */
+/* mode-synced roof material: neutral white only on textured tiles;
+   bare ridges keep SDK gold (with soft warm emissive), fascia keeps dark turquoise */
 function tintRoof(roofGroup) {
   const mats = [];
   roofGroup.traverse(o => {
     if (o.isMesh && o.material) {
       const m = o.material.clone();
-      m.color.set(0xffffff);
       m.roughness = 0.39;
       m.metalness = 0.20;
-      if (m.map) { m.emissiveMap = m.map; m.emissive = new THREE.Color(0xfff2d0); m.emissiveIntensity = 0.48; }
+      if (m.map) {
+        m.color.set(0xffffff);
+        m.emissiveMap = m.map;
+        m.emissive = new THREE.Color(0xfff2d0);
+        m.emissiveIntensity = 0.48;
+      } else {
+        // bare ridge / finial / fascia: keep SDK color, add soft warm response
+        m.emissive = new THREE.Color(0x3a2c08);
+        m.emissiveIntensity = 0.30;
+      }
       o.material = m;
       mats.push(m);
     }
@@ -127,6 +136,7 @@ function tintRoof(roofGroup) {
 
 export function buildTimber(atmosphere) {
   const g = new THREE.Group();
+  g.name = 'timber';
   const mVerm = mat(C.vermilion, 0.65);
   mVerm.emissive = new THREE.Color(0x8a2a18);
   mVerm.bumpMap = makeCanvasTexture(128, (ctx, s) => {
@@ -257,9 +267,11 @@ export function buildTimber(atmosphere) {
   }
 
   /* ---------- vertical imperial plaque 太和殿 on upper band ---------- */
+  const mPlaque = new THREE.MeshStandardMaterial({ map: plaqueTexture(), roughness: 0.5 });
+  mPlaque.emissiveMap = mPlaque.map;
+  mPlaque.emissive = new THREE.Color(0xfff2d0);
   const plaque = new THREE.Mesh(
-    new THREE.BoxGeometry(1.45, 2.02, 0.13),
-    new THREE.MeshStandardMaterial({ map: plaqueTexture(), roughness: 0.5 }));
+    new THREE.BoxGeometry(1.45, 2.02, 0.13), mPlaque);
   plaque.name = 'taihe_plaque';
   plaque.position.set(0, 13.39, 9.69);
   g.add(plaque);
@@ -298,7 +310,6 @@ export function buildTimber(atmosphere) {
   const guards = [
     { x: -21.5, y: 12.12, z: 13.2 }, { x: 21.5, y: 12.12, z: 13.2 },
     { x: -19.5, y: 15.80, z: 11.4 }, { x: 19.5, y: 15.80, z: 11.4 },
-    { x: 0, y: 21.9, z: 0 },
   ];
   g.add(instanced(guardGeo, mGold, guards));
 
@@ -314,14 +325,17 @@ export function buildTimber(atmosphere) {
     mVerm.emissiveIntensity = m === 'night' ? 0.55 : m === 'dusk' ? 0.42 : 0.05;
     mVermD.emissiveIntensity = m === 'night' ? 0.50 : m === 'dusk' ? 0.38 : 0.05;
     mDrum.emissiveIntensity = m === 'night' ? 0.50 : m === 'dusk' ? 0.38 : 0.05;
-    mBand.emissive = new THREE.Color(0x2a2410);
-    mBand.emissiveIntensity = m === 'night' ? 0.30 : m === 'dusk' ? 0.14 : 0.0;
+    mBand.emissiveMap = mBand.map;
+    mBand.emissive = new THREE.Color(0xfff2d0);
+    mBand.emissiveIntensity = m === 'night' ? 0.20 : m === 'dusk' ? 0.07 : 0.0;
     mGold.emissive = new THREE.Color(0x4a3a10);
     mGold.emissiveIntensity = m === 'night' ? 0.35 : m === 'dusk' ? 0.16 : 0.0;
     mLattice.emissive = new THREE.Color(0x2a1a08);
     mLattice.emissiveIntensity = m === 'night' ? 0.25 : m === 'dusk' ? 0.10 : 0.0;
-    mDoor.emissive = new THREE.Color(0x2a0e08);
-    mDoor.emissiveIntensity = m === 'night' ? 0.25 : m === 'dusk' ? 0.10 : 0.0;
+    mDoor.emissiveMap = mDoor.map;
+    mDoor.emissive = new THREE.Color(0xfff2d0);
+    mDoor.emissiveIntensity = m === 'night' ? 0.20 : m === 'dusk' ? 0.07 : 0.0;
+    mPlaque.emissiveIntensity = m === 'night' ? 0.34 : m === 'dusk' ? 0.07 : 0.0;
     fill.intensity = m === 'night' ? 60 : m === 'dusk' ? 40 : 0;
   };
   if (atmosphere) {
