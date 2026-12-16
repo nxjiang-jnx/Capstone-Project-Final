@@ -44,7 +44,7 @@ export function createAtmosphere(scene, renderer) {
       uMid: { value: new THREE.Color(PRESETS.dusk.mid) },
       uLow: { value: new THREE.Color(PRESETS.dusk.low) },
       uHorizon: { value: new THREE.Color(PRESETS.dusk.horizon) },
-      uSunDir: { value: new THREE.Vector3(-260, 46, -140).normalize() },
+      uSunDir: { value: new THREE.Vector3(PRESETS.dusk.sunPos[0], PRESETS.dusk.sunPos[1], PRESETS.dusk.sunPos[2]).normalize() },
       uSunColor: { value: new THREE.Color(PRESETS.dusk.sun) },
       uCloud: { value: new THREE.Color(PRESETS.dusk.cloud) },
       uCloudI: { value: PRESETS.dusk.cloudI },
@@ -82,9 +82,10 @@ export function createAtmosphere(scene, renderer) {
         col = mix(uHorizon, uLow, smoothstep(0.0, 0.045, h));
         col = mix(col, uMid, smoothstep(0.045, 0.13, h));
         col = mix(col, uTop, smoothstep(0.13, 0.25, h));
-        // pale golden setting sun: tight disc + soft glow
+        // small luminous sun disc (~1 degree) with tight core and soft halo
         float sd = max(dot(d, normalize(uSunDir)), 0.0);
-        col += uSunColor * (pow(sd, 2200.0) * 2.2 + pow(sd, 180.0) * 0.55 + pow(sd, 12.0) * 0.22 + pow(sd, 4.0) * 0.08);
+        float sunVis = 1.0 - uNight * 0.95; // suppress direct solar glare at night
+        col += uSunColor * sunVis * (pow(sd, 9000.0) * 3.0 + pow(sd, 900.0) * 1.2 + pow(sd, 60.0) * 0.35 + pow(sd, 8.0) * 0.10);
         // long thin high clouds near the sun band
         if (d.y > 0.015) {
           vec2 uv = d.xz / (d.y + 0.12) * 1.6;
@@ -109,46 +110,47 @@ export function createAtmosphere(scene, renderer) {
   /* ---- mountain ridges: three receding flowing silhouette layers ---- */
   function ridgeLayer(radius, height, color, seed, alpha) {
     const c = document.createElement('canvas');
-    c.width = 2048; c.height = 256;
+    c.width = 4096; c.height = 256;
     const ctx = c.getContext('2d');
     let s = seed * 16807 + 1;
     const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
-    // several smooth harmonics + faint irregular high-frequency detail
+    // craggy blue ridges: integer cycle counts 7..450, decreasing amplitude
     const H = [];
-    for (let k = 0; k < 6; k++) H.push({ f: 1.5 + k * 2.2 + rnd() * 1.5, a: 1 / (1 + k * 0.9), ph: rnd() * 6.283 });
-    const HF = [];
-    for (let k = 0; k < 3; k++) HF.push({ f: 22 + k * 17 + rnd() * 8, a: 0.05 / (1 + k), ph: rnd() * 6.283 });
-    const N = 1024;
+    const freqs = [7, 13, 23, 41, 71, 127, 211, 349, 450];
+    for (let k = 0; k < freqs.length; k++) {
+      H.push({ f: freqs[k], a: 1 / (1 + k * 0.7), ph: rnd() * 6.283 });
+    }
+    const N = 2048;
     const prof = new Float32Array(N + 1);
     for (let i = 0; i <= N; i++) {
       const t = i / N;
       let v = 0;
       for (const h of H) v += h.a * Math.sin(t * h.f * 6.283 + h.ph);
-      for (const h of HF) v += h.a * Math.sin(t * h.f * 6.283 + h.ph);
       prof[i] = 0.5 + 0.5 * v;
     }
-    // smooth the profile (moving average) to avoid spikes
+    // minimal smoothing to keep craggy detail
     const sm = new Float32Array(N + 1);
     for (let i = 0; i <= N; i++) {
       let acc = 0, n = 0;
-      for (let k = -3; k <= 3; k++) { const j = i + k; if (j >= 0 && j <= N) { acc += prof[j]; n++; } }
+      for (let k = -1; k <= 1; k++) { const j = i + k; if (j >= 0 && j <= N) { acc += prof[j]; n++; } }
       sm[i] = acc / n;
     }
-    ctx.clearRect(0, 0, 2048, 256);
-    // vertical gradient: solid at ridge, fading to transparent at bottom
+    ctx.clearRect(0, 0, 4096, 256);
+    // vertical gradient: solid at ridge, mist near feet, fading to transparent
     const grad = ctx.createLinearGradient(0, 0, 0, 256);
     grad.addColorStop(0, color);
-    grad.addColorStop(0.55, color);
+    grad.addColorStop(0.5, color);
+    grad.addColorStop(0.85, 'rgba(200,210,225,0.3)');
     grad.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = grad;
     ctx.beginPath();
     ctx.moveTo(0, 256);
     for (let i = 0; i <= N; i++) {
-      const x = (i / N) * 2048;
-      const y = 256 - (256 - 40) * (0.25 + 0.75 * sm[i]);
+      const x = (i / N) * 4096;
+      const y = 256 - (256 - 60) * (0.3 + 0.7 * sm[i]);
       ctx.lineTo(x, y);
     }
-    ctx.lineTo(2048, 256);
+    ctx.lineTo(4096, 256);
     ctx.closePath();
     ctx.fill();
     const tex = new THREE.CanvasTexture(c);
@@ -160,9 +162,9 @@ export function createAtmosphere(scene, renderer) {
     return mesh;
   }
   const ridges = [
-    ridgeLayer(1150, 90, '#7a86a0', 11, 0.5),
-    ridgeLayer(1280, 130, '#66738f', 29, 0.42),
-    ridgeLayer(1420, 170, '#525f7c', 47, 0.34),
+    ridgeLayer(1150, 55, '#7a86a0', 11, 0.5),
+    ridgeLayer(1280, 75, '#66738f', 29, 0.42),
+    ridgeLayer(1420, 95, '#525f7c', 47, 0.34),
   ];
   ridges.forEach(r => scene.add(r));
 
