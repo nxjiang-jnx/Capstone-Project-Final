@@ -17,11 +17,12 @@ export function contactShadowTexture() {
 }
 
 export function contactShadow(x, z, sx, sz, y = 0.145) {
+  // court pavement top is at y=.12 — every shadow plane must sit just above it
   const m = new THREE.Mesh(
     new THREE.PlaneGeometry(1, 1),
     new THREE.MeshBasicMaterial({ map: contactShadowTexture(), transparent: true, depthWrite: false }));
   m.rotation.x = -Math.PI / 2;
-  m.position.set(x, y, z);
+  m.position.set(x, Math.max(y, 0.14), z);
   m.scale.set(sx, sz, 1);
   m.renderOrder = 1;
   return m;
@@ -117,6 +118,6 @@ export function buildCourtPavement() {
   }
 
   // soft grounding shadow around the principal terrace base
-  g.add(contactShadow(0, 60, 62, 40, 0.03));
+  g.add(contactShadow(0, 60, 66, 46, 0.145));
   return g;
 }

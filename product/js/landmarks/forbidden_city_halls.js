@@ -219,8 +219,8 @@ export function buildCourtHalls(atmosphere) {
   tr.position.set(36, 0, 72);
   tr.name = 'tiren_pavilion';
   g.add(hy, tr);
-  g.add(contactShadow(-36, 72, 18, 14, 0.032));
-  g.add(contactShadow(36, 72, 18, 14, 0.032));
+  g.add(contactShadow(-36, 72, 18, 14, 0.145));
+  g.add(contactShadow(36, 72, 18, 14, 0.145));
   sync(hy); sync(tr);
 
   // smaller red + ochre court halls north of the main platform
@@ -231,9 +231,9 @@ export function buildCourtHalls(atmosphere) {
   const n3 = buildPavilion({ w: 10, d: 7, h: 4.0, tiers: 2, body: C.ochre, roofH: 2.2, seed: 53 });
   n3.position.set(0, 0, 30);
   g.add(n1, n2, n3);
-  g.add(contactShadow(-16, 34, 15, 12, 0.032));
-  g.add(contactShadow(16, 34, 15, 12, 0.032));
-  g.add(contactShadow(0, 30, 16, 12, 0.032));
+  g.add(contactShadow(-16, 34, 15, 12, 0.145));
+  g.add(contactShadow(16, 34, 15, 12, 0.145));
+  g.add(contactShadow(0, 30, 16, 12, 0.145));
   sync(n1); sync(n2); sync(n3);
 
   g.userData.applyMode = () => applyModes.forEach(f => f());
