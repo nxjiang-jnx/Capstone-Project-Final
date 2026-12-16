@@ -24,6 +24,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--verify-cmd", help="Shell command run after completion to verify acceptance")
     p.add_argument("--run-id", help="Custom run ID (default: timestamp + short uuid)")
     p.add_argument("--traces-root", help="External trace directory for isolated worktrees")
+    p.add_argument("--observation-dir", type=Path,
+                   help="Optional per-run operator observations in 0001.txt, 0002.txt, etc.")
     p.add_argument("--base-url", help="OpenAI-compatible vLLM base URL (default: http://127.0.0.1:8102/v1)")
     p.add_argument("--model", help="Served model name (default: qwen3.8-27b)")
     p.add_argument("--max-steps", type=int, default=25)
@@ -68,6 +70,7 @@ def main(argv: list[str] | None = None) -> int:
         max_output_tokens=args.max_output_tokens, max_wall_time_s=args.max_time,
         verify_timeout_s=args.verify_timeout, verify_cmd=args.verify_cmd,
         auto_commit=not args.no_commit, enable_vlm_review=bool(args.vlm_review),
+        observation_dir=args.observation_dir,
     )
     sys_prompt = BUILDER_3D_SYSTEM_PROMPT if args.mode == "3d" else DEFAULT_SYSTEM_PROMPT
     if args.mode == "sdk":

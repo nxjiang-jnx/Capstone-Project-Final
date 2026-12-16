@@ -114,7 +114,12 @@ fi
 echo "Run $run at $(git -C "$ws" rev-parse HEAD)"
 (
   cd "$ws"
+  notes=()
+  if grep -q -- '--observation-dir' harness/cli.py; then
+    notes=(--observation-dir "$root/.delivery/observations/$run")
+  fi
   "$python" -u -m harness --mode "$mode" --vlm-review --module "$module" --run-id "$run" \
+    "${notes[@]}" \
     --traces-root "$root/traces" --task-file "tasks/m${stage}_$name.md" --task "$extra" \
     --max-steps "$steps" --max-time "${MODULE_TIMEOUT:-$timeout}" --max-tokens "$tokens" --max-output-tokens 8192 \
     --verify-cmd "python3 tasks/verify_m$stage.py" --verify-timeout "${VERIFY_TIMEOUT:-$verify_limit}"

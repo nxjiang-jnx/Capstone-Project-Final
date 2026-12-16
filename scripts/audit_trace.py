@@ -223,6 +223,7 @@ def collect_attempt(repo, folder, module, parent, *, final, seen):
     spec = blob(repo, parent, task).decode()
     check(blob(repo, parent, command[1]), "Missing committed acceptance script")
     requests, reviews, writes, checks = [], [], [], []
+    observations = []
     roles = {}
     pending, snapshots = deque(), set()
     reviewed = False
@@ -252,6 +253,14 @@ def collect_attempt(repo, folder, module, parent, *, final, seen):
                     writes.extend(earlier)
             requests.append(event)
             role = "vlm" if kind == "vlm_review" else ("agent" if payload["tools"] else "summary")
+            last = payload["messages"][-1]
+            if role == "agent" and last.get("role") == "user":
+                content = last.get("content", "")
+                if content.startswith("[Desktop QA observation "):
+                    check(content.startswith(f"[Desktop QA observation {len(observations)+1}]\n"),
+                          "Missing or repeated observation")
+                    observations.append({"step": step, "request_id": event["request_id"],
+                                         "sha256": digest(content.encode())})
             usage = roles.setdefault(role, {"requests": 0, "prompt_tokens": 0, "completion_tokens": 0})
             usage["requests"] += 1
             for field in ("prompt_tokens", "completion_tokens"):
@@ -299,6 +308,7 @@ def collect_attempt(repo, folder, module, parent, *, final, seen):
         "run_id": run, "module": module, "parent": parent, "status": finish["status"], "reason": finish["reason"],
         "trace_sha256": digest((folder / "trace.jsonl").read_bytes()),
         "steps": finish["steps"], "duration_ms": finish["duration_ms"], "reviews": reviews, "usage": roles,
+        "operator_observations": observations,
         "verification": {"command": " ".join(command), "attempts": len(checks)},
         "service": service_audit(folder, requests),
     }

@@ -65,6 +65,37 @@ class _LoopMockHandler(BaseHTTPRequestHandler):
 
 
 class AgentLoopTest(unittest.TestCase):
+    def test_desktop_observations_are_user_inputs_and_never_override_the_verifier(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            notes = Path(tmp) / "notes"
+            notes.mkdir()
+            (notes / "0001.txt").write_text("Stairs extend below frame.", encoding="utf-8")
+            (notes / "0002.txt").write_text("Crown is clear.", encoding="utf-8")
+            sandbox = WorkspaceSandbox(tmp)
+            sandbox.run_verifier = Mock(side_effect=[
+                Mock(output="Checks still failing", returncode=1, duration_ms=20)
+                for _ in range(4)])
+            client = Mock()
+            client.chat.side_effect = [
+                LLMResponse(f"chatcmpl-{i}", {"role":"assistant", "content":"check"}, "check", "", [],
+                            {"prompt_tokens": 70, "completion_tokens": 10}, 1, 1, 10,
+                            "2026-12-15T00:00:00Z", "2026-12-15T00:00:01Z")
+                for i in range(4)]
+            tracer = TraceLogger(Path(tmp)/"traces", run_id="frames", module="test", base_url="")
+            cfg = RunConfig(max_steps=4, verify_cmd="test", auto_commit=False, observation_dir=notes)
+            result = CodingAgentLoop(client=client, sandbox=sandbox, tracer=tracer, config=cfg).run("Review")
+            self.assertEqual(result["status"], "failed")
+            self.assertEqual(sandbox.run_verifier.call_count, 4)
+            requests = [json.loads(p.read_bytes())["messages"] for p in sorted(tracer.msgs_dir.glob("*.json"))]
+            self.assertEqual(requests[0][-1]["content"], "Review")
+            for i in (1, 2):
+                self.assertEqual(requests[i][-1], {
+                    "role": "user",
+                    "content": f"[Desktop QA observation {i}]\n" + (notes / f"{i:04d}.txt").read_text()
+                })
+            self.assertIn("Checks still failing", requests[3][-1]["content"])
+            self.assertEqual(sum(m["content"].startswith("[Desktop QA") for m in requests[3]), 2)
+
     def test_failed_measurement_survives_visual_review_until_successful_edit(self):
         with tempfile.TemporaryDirectory() as tmp:
             sandbox = WorkspaceSandbox(tmp)

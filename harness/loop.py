@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 from harness.context import compact_messages, estimate_tokens, truncate_text
@@ -39,6 +40,23 @@ class RunConfig:
     verify_cmd: str | None = None
     auto_commit: bool = True
     enable_vlm_review: bool = False
+    observation_dir: Path | None = None
+
+
+def next_observation(folder: Path | None, number: int) -> str | None:
+    """Read one optional, numbered desktop QA note from outside the worktree."""
+    if folder is None:
+        return None
+    path = folder / f"{number:04d}.txt"
+    try:
+        if path.is_symlink() or not path.is_file() or path.stat().st_size > 8192:
+            return None
+        note = path.read_text(encoding="utf-8").strip()
+    except (OSError, UnicodeError):
+        return None
+    if not note or len(note) > 2400:
+        return None
+    return f"[Desktop QA observation {number}]\n{note}"
 
 
 class CodingAgentLoop:
@@ -124,6 +142,7 @@ class CodingAgentLoop:
         has_written_any = False
         pending_check = ""
         failed_verification = ""
+        observations = 0
         schemas = self.tools.schemas
         # Each SDK study has exactly one writable file. Once it exists, present
         # the local model with the patch tool for further changes. Re-sending an
@@ -152,6 +171,13 @@ class CodingAgentLoop:
                         + ", ".join(sorted(touched)) + ". Check existing interfaces before editing."
                         + ("\nUnresolved feedback:\n" + pending_check if pending_check else "")
                     )})
+            # Send new observations as explicit user inputs in the next request
+            # snapshot. They never execute as commands or replace tool results.
+            if step > 1:
+                note = next_observation(self.config.observation_dir, observations + 1)
+                if note is not None:
+                    observations += 1
+                    messages.append({"role": "user", "content": note})
             est_prompt = max(estimate_tokens(messages) + 1400, last_prompt_toks + 600)
             turn_max_tokens = max(
                 1024,
