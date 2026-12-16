@@ -5,7 +5,7 @@ import { OrbitControls } from 'three/addons/OrbitControls.js';
 // Exact numerical keys from tasks/specs/route.json (embedded locally).
 const KEYS = [
   [0, [26, 65, 192], [1, 29, -8], 50],
-  [0.115, [2, 34, 148], [0, 8, 76], 50],
+  [0.115, [2, 40, 160], [0, 4.8, 87], 58],
   [0.185, [-5, 25, 121], [0, 9, 66], 49],
   [0.25, [13, 17.8, 106], [0, 7.2, 65], 60],
   [0.305, [0, 12.8, 89], [0, 11.6, 60], 55],
