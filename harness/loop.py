@@ -33,7 +33,7 @@ class RunConfig:
     max_steps: int = 25
     max_tokens: int = 200000
     max_wall_time_s: int = 600
-    context_max_tokens: int = 23000
+    context_max_tokens: int = 22000
     max_output_tokens: int = 8192
     model_max_len: int = 32768
     verify_timeout_s: int = 120
@@ -41,6 +41,16 @@ class RunConfig:
     auto_commit: bool = True
     enable_vlm_review: bool = False
     observation_dir: Path | None = None
+
+
+def output_budget(config: RunConfig, messages: list[dict[str, Any]], last_total: int) -> int:
+    """Leave room for Qwen's tool template and code-heavy turns."""
+    # Mixed JavaScript and JSON tool arguments can tokenize more densely than
+    # the average prose used in estimate_tokens. Use measured usage too, since
+    # the previous completion becomes part of this request.
+    predicted = max(estimate_tokens(messages) * 6 // 5 + 1400, last_total + 600)
+    remaining = config.model_max_len - predicted - 512
+    return min(config.max_output_tokens, max(1024, remaining))
 
 
 def next_observation(folder: Path | None, number: int) -> str | None:
@@ -131,7 +141,7 @@ class CodingAgentLoop:
             {"role": "user", "content": task_prompt},
         ]
         t0, prompt_toks, comp_toks, step = real_monotonic(), 0, 0, 0
-        last_prompt_toks = 0
+        last_total = 0
         seen_calls: dict[str, int] = {}
         applied_changes: dict[bytes, int] = {}
         recent_writes: list[bytes] = []
@@ -163,7 +173,7 @@ class CodingAgentLoop:
                 messages, max_tokens=self.config.context_max_tokens, keep_recent_tools=10, summarizer=self._summarize,
             )
             if len(messages) < prev_len:
-                last_prompt_toks = 0
+                last_total = 0
                 if touched:
                     # The text summarizer only sees a small excerpt. The list
                     # of successful edits is exact, even after multiple summaries.
@@ -186,11 +196,6 @@ class CodingAgentLoop:
                     "Finish critical repairs, review the latest output, and reserve a final "
                     "answer without tool calls to trigger the verifier."
                 )})
-            est_prompt = max(estimate_tokens(messages) + 1400, last_prompt_toks + 600)
-            turn_max_tokens = max(
-                1024,
-                min(self.config.max_output_tokens, self.config.model_max_len - est_prompt - 512),
-            )
             schemas = patch_schemas if has_written_any and patch_schemas else full_schemas
             # Repeated directory searches used 34 turns before a single edit
             # on a district pass. Offer one turn to implement or inspect, then
@@ -205,6 +210,7 @@ class CodingAgentLoop:
                         "[Harness] Use the evidence already collected for one small edit or browser check. "
                         "Source lookup tools return on the next turn."
                     )})
+            turn_max_tokens = output_budget(self.config, messages, last_total)
             started = now_iso()
             try:
                 resp = self.client.chat(messages, tools=schemas, max_tokens=turn_max_tokens)
@@ -216,6 +222,7 @@ class CodingAgentLoop:
                 return self._finish("failed", f"llm_error: {exc}", step, prompt_toks, comp_toks, t0)
 
             last_prompt_toks = int(resp.usage.get("prompt_tokens") or 0)
+            last_total = last_prompt_toks + int(resp.usage.get("completion_tokens") or 0)
             prompt_toks += last_prompt_toks
             comp_toks += int(resp.usage.get("completion_tokens") or 0)
             self.tracer.log_llm(
@@ -319,7 +326,7 @@ class CodingAgentLoop:
                         "index calculations. Check each independent cause. Last available feedback:\n" + last_feedback
                     )}]
                     recent_writes.clear()
-                    last_prompt_toks = 0
+                    last_total = 0
                 if capture_timeouts >= 4:
                     # All tool results have been recorded, so a new attempt can
                     # verify the closed checkpoint and resume from these bytes.
@@ -341,7 +348,7 @@ class CodingAgentLoop:
                             + last_feedback
                         )}]
                         steps_without_write = 0
-                        last_prompt_toks = 0
+                        last_total = 0
                         continue
                     if steps_without_write >= 4:
                         if not has_written_any:

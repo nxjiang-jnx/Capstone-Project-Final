@@ -12,8 +12,23 @@ if str(ROOT) not in sys.path:
 
 from harness.context import compact_messages, truncate_text
 from harness.llm_client import OpenAIStreamClient
+from harness.loop import RunConfig, output_budget
 from harness.sandbox import SandboxError, WorkspaceSandbox
 from harness.tracer import TraceLogger
+
+
+class TestOutputBudget(unittest.TestCase):
+    def test_dense_tool_arguments_fit_server_window(self):
+        config = RunConfig()
+        # The long palace turn was estimated at 22,206 tokens but actually
+        # crossed 24,576 before reserving the old fixed 8,192-token response.
+        history = [{"role": "tool", "content": "x" * 64360}]
+        allowance = output_budget(config, history, 24500)
+        self.assertGreaterEqual(allowance, 3000)
+        self.assertLess(allowance + 25000, config.model_max_len)
+        self.assertLess(output_budget(config, [], 28400), 3500)
+        self.assertEqual(output_budget(config, [], 0), config.max_output_tokens)
+        self.assertEqual(output_budget(RunConfig(max_output_tokens=256), history, 0), 256)
 
 
 class _MockHandler(BaseHTTPRequestHandler):
