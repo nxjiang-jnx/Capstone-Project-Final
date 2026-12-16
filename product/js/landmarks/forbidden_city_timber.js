@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { roof } from '../geo_kit.js';
 import { rng, makeCanvasTexture, instanced } from '../geo_kit.js';
+import { decorateRoof } from './palace_detail.js';
+import { buildDougong, columnShadeTexture, columnFeet } from './palace_craft.js';
 
 const C = {
   vermilion: 0x9e2b20, vermilionDark: 0x7c1f16,
@@ -122,6 +124,8 @@ function tintRoof(roofGroup) {
         m.emissiveMap = m.map;
         m.emissive = new THREE.Color(0xfff2d0);
         m.emissiveIntensity = 0.48;
+        m.bumpMap = m.map; // restrained clay depth from the existing tile map
+        m.bumpScale = 0.02;
       } else {
         // bare ridge / finial / fascia: keep SDK color, add soft warm response
         m.emissive = new THREE.Color(0x3a2c08);
@@ -158,31 +162,40 @@ export function buildTimber(atmosphere) {
   const mDrum = mat(0x8a241a, 0.7);
   mDrum.emissive = new THREE.Color(0x4a1810);
   const mTeal = mat(C.teal, 0.55);
+  const mLapis = mat(C.lapis, 0.55);
+  const mBronze = mat(0x6e5a2a, 0.4, { metalness: 0.7 });
 
   const W = 38, D = 21.8; // post grid
   const xL = -W / 2, xR = W / 2, zF = D / 2, zB = -D / 2;
   const colR = 0.42;
 
   /* ---------- colonnade: 12 front, 6 each side, 12 north ---------- */
-  const colGeo = new THREE.CylinderGeometry(colR, colR * 1.06, 1, 14);
-  const plinthGeo = new THREE.CylinderGeometry(colR * 1.5, colR * 1.7, 0.5, 14);
+  // height-shaded lacquer: contact darkening at foot, luminous core, eave shade
+  const colGeo = new THREE.CylinderGeometry(colR, colR * 1.06, 1, 14, 8);
+  const mCol = new THREE.MeshStandardMaterial({
+    map: columnShadeTexture(), roughness: 0.55, metalness: 0.05,
+    emissive: new THREE.Color(0x5a1a10), emissiveIntensity: 0.12,
+  });
+  const plinthGeo = new THREE.CylinderGeometry(colR * 1.5, colR * 1.7, 0.28, 14);
   const cols = [], plinths = [];
   const bayX = i => xL + (W * i) / 11;
   const sideZ = j => zB + (D * j) / 5;
   for (let i = 0; i <= 11; i++) {
     for (const z of [zF, zB]) {
       cols.push({ x: bayX(i), y: 5.1 + 3.2, z });
-      plinths.push({ x: bayX(i), y: 5.35, z });
+      plinths.push({ x: bayX(i), y: 5.24, z });
     }
   }
   for (let j = 1; j <= 4; j++) {
     for (const x of [xL, xR]) {
       cols.push({ x, y: 5.1 + 3.2, z: sideZ(j) });
-      plinths.push({ x, y: 5.35, z: sideZ(j) });
+      plinths.push({ x, y: 5.24, z: sideZ(j) });
     }
   }
-  g.add(instanced(colGeo, mVerm, cols.map(c => ({ ...c, sy: 6.4 }))));
+  g.add(instanced(colGeo, mCol, cols.map(c => ({ ...c, sy: 6.4 }))));
   g.add(instanced(plinthGeo, mVermD, plinths));
+  // bronze feet (above the shortened plinths) + contact shadows over the deck
+  columnFeet(g, mBronze, cols, 5.1);
 
   /* ---------- recessed walls (inset from posts for air) ---------- */
   const wallZ = zF - 1.6;
@@ -206,14 +219,14 @@ export function buildTimber(atmosphere) {
       g.add(frame);
     }
   }
-  // solid red end walls
-  for (const x of [xL - 0.6, xR + 0.6]) {
-    const ew = new THREE.Mesh(new THREE.BoxGeometry(1.2, wallH, D + 1.2), mVerm);
+  // solid red end walls INSIDE the post line (side colonnade stays free)
+  for (const x of [xL + 0.55, xR - 0.55]) {
+    const ew = new THREE.Mesh(new THREE.BoxGeometry(0.5, wallH, D - 3.2), mVermD);
     ew.position.set(x, 5.1 + wallH / 2, 0);
     g.add(ew);
   }
-  // north wall
-  const nw = new THREE.Mesh(new THREE.BoxGeometry(W + 1.2, wallH, 0.5), mVermD);
+  // north wall, shortened to meet the end walls at the corners
+  const nw = new THREE.Mesh(new THREE.BoxGeometry(W - 1.6, wallH, 0.5), mVermD);
   nw.position.set(0, 5.1 + wallH / 2, zB + 1.6);
   g.add(nw);
 
@@ -225,28 +238,27 @@ export function buildTimber(atmosphere) {
   const bandL = new THREE.Mesh(new THREE.BoxGeometry(39.9, 0.56, 22.6), mBand);
   bandL.position.y = 10.74;
   g.add(bandL);
-  // dougong: interlocking teal + gilded arms, 3 staggered sizes per post
-  const dgGeo = new THREE.BoxGeometry(0.5, 0.3, 0.5);
-  const dgs = [], dgsG = [];
-  const dgCluster = (x, z, yBase) => {
-    dgs.push({ x, y: yBase, z, sx: 1.1, sz: 1.1 });
-    dgsG.push({ x, y: yBase + 0.34, z, sx: 0.8, sz: 0.8 });
-    dgs.push({ x, y: yBase + 0.66, z, sx: 0.55, sz: 0.55 });
-    dgsG.push({ x, y: yBase + 0.98, z, sx: 0.35, sz: 0.35 });
-  };
+  // real interlocking dougong: over-column + intermediate positions,
+  // stepping forward out of the facade (front band face at z = 11.3)
+  const dgOut = [];
+  const dgPos = [];
   for (let i = 0; i <= 11; i++) {
-    dgCluster(bayX(i), zF, lowerY - 1.5);
-    dgCluster(bayX(i), zB, lowerY - 1.5);
+    dgPos.push([bayX(i), zF, i % 2]);
+    dgPos.push([bayX(i), zB, i % 2]);
+    if (i < 11) dgPos.push([bayX(i) + W / 22, zF, (i + 1) % 2]);
   }
-  for (let j = 1; j <= 4; j++) for (const x of [xL, xR]) dgCluster(x, sideZ(j), lowerY - 1.5);
-  g.add(instanced(dgGeo, mTeal, dgs));
-  g.add(instanced(dgGeo, mGold, dgsG));
+  for (let j = 1; j <= 4; j++) {
+    for (const x of [xL, xR]) dgPos.push([x, sideZ(j), j % 2]);
+  }
+  buildDougong(g, mGold, mTeal, mLapis, dgPos, lowerY - 1.5, dgOut);
+  for (const o of dgOut) g.add(o);
 
   /* ---------- lower roof (44 x 26, rise 4.2) at y=11.5 ---------- */
   const roofL = roof(44, 26, 4.2);
   roofL.position.y = lowerY;
   g.add(roofL);
   const roofMatsL = tintRoof(roofL);
+  decorateRoof(roofL, false);
 
   /* ---------- recessed upper drum (33.6 x 17.4) ---------- */
   const drumW = 33.6, drumD = 17.4;
@@ -259,11 +271,6 @@ export function buildTimber(atmosphere) {
     const ribbon = new THREE.Mesh(new THREE.BoxGeometry(drumW - 1.5, 0.55, 0.3), mBand);
     ribbon.position.set(0, 12.35 + k * 0.85, drumD / 2 + 0.05);
     g.add(ribbon);
-    const arms = [];
-    for (let i = 0; i < 14; i++) {
-      arms.push({ x: -drumW / 2 + 1.5 + i * ((drumW - 3) / 13), y: 12.05 + k * 0.85, z: drumD / 2 + 0.15 });
-    }
-    g.add(instanced(dgGeo, mGold, arms));
   }
 
   /* ---------- vertical imperial plaque 太和殿 on upper band ---------- */
@@ -284,34 +291,31 @@ export function buildTimber(atmosphere) {
   const bandU = new THREE.Mesh(new THREE.BoxGeometry(34.4, 0.42, 18.15), mBand);
   bandU.position.y = 14.23;
   g.add(bandU);
-  const dgsU = [], dgsUG = [];
+  // upper eave dougong (band face at z = 8.7); plaque zone |x|<1.6 kept clear
+  const dgPosU = [];
   for (let i = 0; i <= 10; i++) {
     const x = -drumW / 2 + (drumW * i) / 10;
-    dgsU.push({ x, y: upperY - 1.5, z: drumD / 2, sx: 1.1 });
-    dgsUG.push({ x, y: upperY - 1.16, z: drumD / 2, sx: 0.8 });
-    dgsU.push({ x, y: upperY - 0.84, z: drumD / 2, sx: 0.55 });
+    if (Math.abs(x) < 1.6) continue; // keep the central plaque board clear
+    dgPosU.push([x, drumD / 2, i % 2]);
+  }
+  for (let i = 0; i < 10; i++) {
+    const x = -drumW / 2 + (drumW * (i + 0.5)) / 10;
+    if (Math.abs(x) < 1.6) continue;
+    dgPosU.push([x, drumD / 2, (i + 1) % 2]);
   }
   for (let j = 1; j <= 4; j++) for (const x of [-drumW / 2, drumW / 2]) {
-    const z = -drumD / 2 + (drumD * j) / 5;
-    dgsU.push({ x, y: upperY - 1.5, z, sx: 1.1 });
-    dgsUG.push({ x, y: upperY - 1.16, z, sx: 0.8 });
+    dgPosU.push([x, -drumD / 2 + (drumD * j) / 5, j % 2]);
   }
-  g.add(instanced(dgGeo, mTeal, dgsU));
-  g.add(instanced(dgGeo, mGold, dgsUG));
+  const dgOutU = [];
+  buildDougong(g, mGold, mTeal, mLapis, dgPosU, upperY - 1.5, dgOutU);
+  for (const o of dgOutU) g.add(o);
 
   /* ---------- upper roof (39 x 22.4, rise 6.8) at y=14.8 ---------- */
   const roofU = roof(39, 22.4, 6.8);
   roofU.position.y = upperY;
   g.add(roofU);
   const roofMatsU = tintRoof(roofU);
-
-  /* ---------- tip ornaments on the raised hips (Y=12.12 / 15.80) ---------- */
-  const guardGeo = new THREE.ConeGeometry(0.22, 0.9, 6);
-  const guards = [
-    { x: -21.5, y: 12.12, z: 13.2 }, { x: 21.5, y: 12.12, z: 13.2 },
-    { x: -19.5, y: 15.80, z: 11.4 }, { x: 19.5, y: 15.80, z: 11.4 },
-  ];
-  g.add(instanced(guardGeo, mGold, guards));
+  decorateRoof(roofU, true);
 
   /* ---------- mode-synced material lighting ---------- */
   const EMISSIVE = { day: 0.025, dusk: 0.48, night: 0.36 };
@@ -322,16 +326,16 @@ export function buildTimber(atmosphere) {
     const m = atmosphere ? atmosphere.mode : 'dusk';
     const e = EMISSIVE[m] ?? 0.48;
     for (const mat of [...roofMatsL, ...roofMatsU]) mat.emissiveIntensity = e;
-    mVerm.emissiveIntensity = m === 'night' ? 0.55 : m === 'dusk' ? 0.42 : 0.05;
-    mVermD.emissiveIntensity = m === 'night' ? 0.50 : m === 'dusk' ? 0.38 : 0.05;
-    mDrum.emissiveIntensity = m === 'night' ? 0.50 : m === 'dusk' ? 0.38 : 0.05;
+    mVerm.emissiveIntensity = m === 'night' ? 0.34 : m === 'dusk' ? 0.26 : 0.04;
+    mVermD.emissiveIntensity = m === 'night' ? 0.28 : m === 'dusk' ? 0.22 : 0.04;
+    mDrum.emissiveIntensity = m === 'night' ? 0.28 : m === 'dusk' ? 0.22 : 0.04;
     mBand.emissiveMap = mBand.map;
     mBand.emissive = new THREE.Color(0xfff2d0);
     mBand.emissiveIntensity = m === 'night' ? 0.20 : m === 'dusk' ? 0.07 : 0.0;
     mGold.emissive = new THREE.Color(0x4a3a10);
     mGold.emissiveIntensity = m === 'night' ? 0.35 : m === 'dusk' ? 0.16 : 0.0;
-    mLattice.emissive = new THREE.Color(0x2a1a08);
-    mLattice.emissiveIntensity = m === 'night' ? 0.25 : m === 'dusk' ? 0.10 : 0.0;
+    mLattice.emissive = new THREE.Color(0xff9a3c); // faint warm interior depth after dark
+    mLattice.emissiveIntensity = m === 'night' ? 0.30 : m === 'dusk' ? 0.12 : 0.0;
     mDoor.emissiveMap = mDoor.map;
     mDoor.emissive = new THREE.Color(0xfff2d0);
     mDoor.emissiveIntensity = m === 'night' ? 0.20 : m === 'dusk' ? 0.07 : 0.0;
