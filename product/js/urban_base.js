@@ -4,9 +4,7 @@ import * as THREE from 'three';
 import { rng, makeCanvasTexture, marblePavingTexture } from './geo_kit.js';
 
 const PLOTS = [
-  { x0: -55, x1: 55, z0: 21, z1: 134 },   // Forbidden City
   { x0: 38, x1: 136, z0: -66, z1: 21 },   // CBD
-  { x0: -132, x1: -29, z0: -106, z1: -12 }, // Olympic
 ];
 const LOWZONES = [
   { x0: 43, x1: 132, z0: 22, z1: 115 },
@@ -322,6 +320,8 @@ export function buildUrbanBase(scene, atmosphere, renderer) {
         if (inLowZone(lx, lz) || nearLandmark(lx, lz)) h = Math.min(h, 4 + maxH);
         // low surrounding neighborhoods: cap final height at 6 after base
         if (Math.abs(lx) > 64 && Math.abs(lx) < 136 && lz > 38 && lz < 129) h = Math.min(h, 6);
+        // keep the background skyline low in the sightline through the CCTV opening
+        if (lx > -12 && lx < 76 && lz > -245 && lz < -66) h = Math.min(h, 9);
         placed.push({ x: lx, z: lz, w, d, ry });
         transforms.push({ x: lx, y: 0, z: lz, ry, sx: w, sy: h, sz: d });
         const rh = 0.5 + r() * 0.4;
