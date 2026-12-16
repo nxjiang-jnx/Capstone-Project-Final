@@ -4,6 +4,7 @@ import { createAtmosphere } from './atmosphere.js';
 import { buildUrbanBase } from './urban_base.js';
 import { createTour } from './tour.js';
 import { buildForbiddenCity } from './landmarks/forbidden_city.js';
+import { buildCBD } from './landmarks/cbd.js';
 import { createDistricts } from './districts.js';
 
 const canvas = document.getElementById('stage');
@@ -133,6 +134,7 @@ function loop() {
 
 /* ---------- landmark districts (registered before the first loop call) ---------- */
 buildForbiddenCity(scene, registerLandmark, atmosphere);
+buildCBD(scene, registerLandmark, atmosphere);
 const districts = createDistricts(scene, landmarks, atmosphere);
 
 loop();
