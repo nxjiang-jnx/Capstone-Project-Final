@@ -144,11 +144,11 @@ class CodingAgentLoop:
         failed_verification = ""
         observations = 0
         capture_timeouts = 0
-        schemas = self.tools.schemas
+        full_schemas = self.tools.schemas
         # Each SDK study has exactly one writable file. Once it exists, present
         # the local model with the patch tool for further changes. Re-sending an
         # entire module for a one-line fix caused identical multi-minute writes.
-        patch_schemas = [s for s in schemas if s["function"]["name"] != "write_file"] if self.sandbox.allow_sdk else None
+        patch_schemas = [s for s in full_schemas if s["function"]["name"] != "write_file"] if self.sandbox.allow_sdk else None
 
         while step < self.config.max_steps:
             if real_monotonic() - t0 >= self.config.max_wall_time_s:
@@ -191,8 +191,20 @@ class CodingAgentLoop:
                 1024,
                 min(self.config.max_output_tokens, self.config.model_max_len - est_prompt - 512),
             )
-            if has_written_any and patch_schemas:
-                schemas = patch_schemas
+            schemas = patch_schemas if has_written_any and patch_schemas else full_schemas
+            # Repeated directory searches used 34 turns before a single edit
+            # on a district pass. Offer one turn to implement or inspect, then
+            # restore normal source access, including after a failed edit.
+            if (self.config.enable_vlm_review and not self.sandbox.allow_sdk
+                    and steps_without_write >= 10 and steps_without_write % 5 == 0):
+                actions = [s for s in schemas if s["function"]["name"] in
+                           {"edit_file", "write_file", "inspect_page"}]
+                if actions:
+                    schemas = actions
+                    messages.append({"role": "user", "content": (
+                        "[Harness] Use the evidence already collected for one small edit or browser check. "
+                        "Source lookup tools return on the next turn."
+                    )})
             started = now_iso()
             try:
                 resp = self.client.chat(messages, tools=schemas, max_tokens=turn_max_tokens)

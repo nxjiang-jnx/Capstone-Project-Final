@@ -178,6 +178,31 @@ class AgentLoopTest(unittest.TestCase):
             self.assertEqual(["Z=74.54" in msgs[-1]["content"] for msgs in snapshots[2:]],
                              [True, True, False, False])
 
+    def test_long_read_sequence_offers_one_action_turn_and_restores_lookup(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            sandbox = WorkspaceSandbox(tmp)
+            tracer = TraceLogger(Path(tmp)/"traces", run_id="focus", module="test", base_url="")
+            client = Mock()
+            def reply(i, name):
+                calls = [{"id": str(i), "type": "function", "function": {
+                    "name": name, "arguments": json.dumps({"path": f"product/part-{i}"})}}]
+                return LLMResponse(f"chatcmpl-{i}", {"role": "assistant", "content": "", "tool_calls": calls},
+                                   "", "", calls, {"prompt_tokens": 20, "completion_tokens": 5},
+                                   1, 1, 10, "2026-12-16T00:00:00Z", "2026-12-16T00:00:01Z")
+            client.chat.side_effect = [reply(i, "edit_file" if i == 11 else "read_file") for i in range(1,13)]
+            cfg = RunConfig(max_steps=12, auto_commit=False, enable_vlm_review=True)
+            CodingAgentLoop(client=client, sandbox=sandbox, tracer=tracer, config=cfg).run("Study")
+            records = [json.loads(row) for row in tracer.trace_path.read_text().splitlines()]
+            snapshots = [json.loads((tracer.msgs_dir/Path(e["messages"]).name).read_text())
+                         for e in records if e["type"] == "llm"]
+            self.assertEqual(len(snapshots), 12)
+            for i, snapshot in enumerate(snapshots, 1):
+                names = {s["function"]["name"] for s in snapshot["tools"]}
+                self.assertEqual("read_file" in names, i != 11)
+                self.assertTrue({"write_file", "edit_file", "inspect_page"} <= names)
+                self.assertEqual(snapshot["tools"], client.chat.call_args_list[i-1].kwargs["tools"])
+            self.assertFalse(list((Path(tmp)/"product").iterdir()))
+
     def test_sdk_moves_to_patch_schema_only_after_successful_write(self):
         with tempfile.TemporaryDirectory() as tmp:
             sandbox = WorkspaceSandbox(tmp, allow_sdk=True, sdk_part="bridge")
