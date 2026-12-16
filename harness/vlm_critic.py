@@ -43,7 +43,8 @@ _STAGE_SUBJECTS = {
     "m3a-cctv": "CCTV loop, angled legs, overhang and podium. Other CBD towers follow next.",
     "m3-cbd": "The CBD skyline with the broad CCTV opening and the flared crown of CITIC Tower.",
     "m4-olympic": "Olympic Green, warm stadium bowl under silver lattice, blue ETFE and observation tower.",
-    "m4b-framing": "Camera composition across portrait and landscape. UI and labels are added in the next stage.",
+    "m2d-districts": "The palace in its own wooded setting and gateway approach. The other districts are in separate chapters.",
+    "m4b-framing": "Desktop cinematography through three geographically separate districts. Each view must show only one district. UI and labels follow later.",
     "m5-scroll-ui": "Complete exhibition. Review all visible controls, labels, composition and scene quality.",
 }
 

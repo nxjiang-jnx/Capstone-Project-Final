@@ -22,6 +22,7 @@ case "$stage" in
   2b) name=terrace ;;
   2c) name=eaves ;;
   2) name=forbidden_city ;;
+  2d) name=districts ;;
   3a) name=cctv ;;
   3) name=cbd ;;
   4) name=olympic ;;
@@ -59,6 +60,8 @@ case "$stage" in
       if [[ ! -f product/vendor/arch/prism.js ]]; then bash scripts/module.sh 0g; fi
       "$python" tasks/verify_m0g.py ;;
   1)  "$python" tasks/verify_m0.py ;;
+  # The skyline occupies a different geographic scene from the palace.
+  3a) if [[ ! -f product/js/districts.js && -z ${3:-} ]]; then bash scripts/module.sh 2d; fi ;;
 esac
 if [[ -z ${HARNESS_SERVER_PID:-} ]]; then
   for pidfile in traces/service-*/pid; do

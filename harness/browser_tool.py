@@ -155,6 +155,7 @@ _IN_PAGE_PROBE_JS = """async () => {
                 center: roundArr([center.x, center.y, center.z]),
                 ground_gap: Math.round(box.min.y * 100) / 100,
                 lowest_part: lowestPart,
+                visible: obj.visible,
                 in_frustum_ratio: Math.round((visiblePts / totalPts) * 100) / 100,
             };
             // Named roots permit per-building checks even when the district bounds
@@ -164,6 +165,11 @@ _IN_PAGE_PROBE_JS = """async () => {
             for (const id of heroes) {
                 const root = obj.getObjectByName(id);
                 if (!root || !cam?.isPerspectiveCamera) continue;
+                // A child can be marked visible inside an inactive district.
+                // Only the assembled, rendered scene counts for framing.
+                let parent = root;
+                while (parent && parent.visible && parent !== scene) parent = parent.parent;
+                if (parent !== scene) continue;
                 const bounds = new THREE.Box3(), screen = new THREE.Box3();
                 const point = new THREE.Vector3(), world = new THREE.Matrix4(), instance = new THREE.Matrix4();
                 const vp = new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);
@@ -407,6 +413,7 @@ def inspect_web_page(
                         "camera": info.get("camera"),
                         "app_state": info.get("appState"),
                         "projected": info.get("projected"),
+                        "visible_landmarks": [k for k,v in info.get("landmarks", {}).items() if v.get("visible")],
                         "visual": vis_stats,
                         "landmarks_in_frustum": {
                             k: v.get("in_frustum_ratio")
