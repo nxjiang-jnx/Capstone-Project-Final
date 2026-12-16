@@ -1,27 +1,47 @@
-// tour.js — scroll-driven cinematic camera along the embedded route.
+// tour.js — four independent cinematic reels (desktop), cross-dissolve cuts.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/OrbitControls.js';
 
-// Exact numerical keys from tasks/specs/route.json (embedded locally).
-const KEYS = [
-  [0, [26, 65, 192], [1, 29, -8], 50],
-  [0.115, [2, 40, 160], [0, 4.8, 87], 58],
-  [0.185, [-5, 25, 121], [0, 9, 66], 49],
-  [0.25, [13, 17.8, 106], [0, 7.2, 65], 60],
-  [0.305, [0, 12.8, 89], [0, 11.6, 60], 55],
-  [0.37, [-29, 44, 111], [8, 12, 53], 55],
-  [0.42, [14, 62, 112], [65, 26, -10], 56],
-  [0.48, [67, 24, 41], [55, 23, -31], 49],
-  [0.55, [103, 33, 107], [74, 46, -22], 55],
-  [0.615, [76, 69, 45], [90, 70, -24], 52],
-  [0.665, [13, 81, 67], [70, 29, -25], 54],
-  [0.715, [-3, 59, 65], [-60, 8, -48], 54],
-  [0.775, [-40, 48, -27], [-64, 5, -48], 50],
-  [0.82, [-82, 22, 25], [-85, 15, -51], 56],
-  [0.88, [-126, 10, -7], [-96, 13, -52], 56],
-  [0.94, [-128, 56, 100], [5, 15, -8], 56],
-  [1, [-65, 67, 180], [16, 27, 0], 54],
+// Embedded director keys: [progress, eye, target, vFov]. Cuts at .40/.69/.925.
+const REELS = [
+  { district: 'forbidden_city', keys: [
+    [0, [35, 20.5, 122], [-10, 10.6, 63], 41.5],
+    [0.056, [25, 26, 142], [-7, 8, 67], 48],
+    [0.115, [0, 29, 160], [0, 3.2, 87], 44.5],
+    [0.177, [-5, 27, 128], [0, 7, 70], 51],
+    [0.217, [6, 22, 115], [0, 8, 65], 55],
+    [0.25, [13, 17.8, 106], [0, 7.2, 65], 60],
+    [0.305, [0, 12.8, 89], [0, 11.6, 60], 55],
+    [0.35, [-11, 13.6, 88], [0, 13.5, 65], 47],
+    [0.4, [-23, 16, 84], [-2, 14.7, 63], 40],
+  ]},
+  { district: 'cbd', keys: [
+    [0.4, [52, 10.5, 19], [54, 30, -30], 54],
+    [0.437, [77, 13, 25], [54, 26.8, -30], 53],
+    [0.48, [100, 18.4, 30], [55, 23, -31], 49],
+    [0.513, [113, 12.4, 48], [64, 34, -23], 60],
+    [0.55, [123.6, 12.7, 63], [74, 44, -22], 67],
+    [0.585, [105, 42, 80], [85, 56, -23], 53],
+    [0.615, [76, 69, 58], [87, 80, -24], 34],
+    [0.655, [62, 84, 41], [86, 86, -23], 28],
+    [0.69, [55, 93, 28], [86, 89, -24], 24],
+  ]},
+  { district: 'olympic', keys: [
+    [0.69, [-40, 48, -27], [-64, 5, -48], 50],
+    [0.73, [-43, 35, -13], [-65, 5, -48], 47],
+    [0.775, [-77, 17, -2], [-64, 6, -48], 39],
+    [0.82, [-82, 22, 25], [-85, 15, -51], 56],
+    [0.855, [-97, 17.5, 12], [-98, 14, -51], 51],
+    [0.89, [-118, 13, -10], [-104, 5, -51], 36],
+    [0.925, [-131, 9, -17], [-104, 4, -51], 34.5],
+  ]},
+  { district: 'cbd', keys: [
+    [0.925, [47, 11, 38], [56, 28, -25], 54],
+    [0.955, [30, 19, 53], [67, 41, -21], 66],
+    [1, [14, 22, 62], [65, 45, -23], 60],
+  ]},
 ];
+const CUTS = [0, 0.4, 0.69, 0.925];
 const CHAPTERS = [
   { id: 'overview', p: 0 },
   { id: 'forbidden_city', p: 0.25 },
@@ -29,39 +49,77 @@ const CHAPTERS = [
   { id: 'olympic', p: 0.82 },
   { id: 'night', p: 1 },
 ];
+const CHAPTER_BOUNDS = [0.095, 0.4, 0.69, 0.925];
 
-const posPts = KEYS.map(k => new THREE.Vector3(...k[1]));
-const tgtPts = KEYS.map(k => new THREE.Vector3(...k[2]));
-const posCurve = new THREE.CatmullRomCurve3(posPts, false, 'centripetal');
-const tgtCurve = new THREE.CatmullRomCurve3(tgtPts, false, 'centripetal');
-
-function keyIndex(p) {
-  for (let i = 0; i < KEYS.length - 1; i++) {
-    if (p >= KEYS[i][0] && p <= KEYS[i + 1][0]) return i;
-  }
-  return p < KEYS[0][0] ? 0 : KEYS.length - 2;
+// One centripetal Catmull-Rom per reel for eyes and targets; FOV sampled
+// linearly within the same segment at the same progress (no extra filtering).
+const CURVES = REELS.map(r => ({
+  pos: new THREE.CatmullRomCurve3(r.keys.map(k => new THREE.Vector3(...k[1])), false, 'centripetal'),
+  tgt: new THREE.CatmullRomCurve3(r.keys.map(k => new THREE.Vector3(...k[2])), false, 'centripetal'),
+  keys: r.keys,
+}));
+function reelIndex(p) {
+  for (let i = CUTS.length - 1; i >= 0; i--) if (p >= CUTS[i] - 1e-9) return i;
+  return 0;
 }
-function sampleRoute(p, outPos, outTgt, outFov) {
-  const i = keyIndex(p);
-  const [p0, , , f0] = KEYS[i];
-  const [p1, , , f1] = KEYS[i + 1];
-  const t = p1 > p0 ? (p - p0) / (p1 - p0) : 0;
-  const e = t * t * (3 - 2 * t); // smoothstep within interval
-  posCurve.getPoint(i / (KEYS.length - 1) + (e * (1 / (KEYS.length - 1))), outPos);
-  tgtCurve.getPoint(i / (KEYS.length - 1) + (e * (1 / (KEYS.length - 1))), outTgt);
-  outFov.value = f0 + (f1 - f0) * e;
+function sampleReel(p, outPos, outTgt, outFov) {
+  const i = reelIndex(p);
+  const c = CURVES[i], K = c.keys;
+  let a = 0;
+  for (let j = 0; j < K.length - 1; j++) if (p >= K[j][0] && p <= K[j + 1][0]) { a = j; break; }
+  if (p > K[K.length - 1][0]) a = K.length - 2;
+  const t = (p - K[a][0]) / (K[a + 1][0] - K[a][0]);
+  const u = a / (K.length - 1) + t / (K.length - 1);
+  c.pos.getPoint(u, outPos);
+  c.tgt.getPoint(u, outTgt);
+  outFov.value = K[a][3] + (K[a + 1][3] - K[a][3]) * t;
 }
 
 export function createTour({ camera, renderer, scene, onProgress }) {
   const canvas = renderer.domElement;
   const state = {
-    progress: 0, target: 0, fov: 50, targetFov: 50,
+    progress: 0, target: 0, fov: 50,
     view: 'overview', chapter: 'overview',
     orbitEnabled: false,
-    lookAt: new THREE.Vector3(...KEYS[0][2]),
+    lookAt: new THREE.Vector3(...REELS[0].keys[0][2]),
     parallax: new THREE.Vector2(), parallaxT: new THREE.Vector2(),
   };
   const _pos = new THREE.Vector3(), _tgt = new THREE.Vector3(), _fov = { value: 50 };
+
+  /* ---- cross-dissolve overlay (2D canvas, behind future UI) ---- */
+  const overlay = document.createElement('canvas');
+  overlay.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:1;opacity:0;';
+  document.body.appendChild(overlay);
+  const octx = overlay.getContext('2d');
+  let dissolve = 0, dissolveActive = false;
+  // Capture ONCE: render the outgoing district with its previous camera,
+  // copy that frame, then let main.js toggle visibility. Fade via CSS opacity.
+  function startDissolve(prevPos, prevTgt) {
+    overlay.width = canvas.width;
+    overlay.height = canvas.height;
+    const savedPos = camera.position.clone();
+    const savedFov = camera.fov;
+    camera.position.copy(prevPos);
+    camera.fov = savedFov;
+    camera.lookAt(prevTgt);
+    camera.updateProjectionMatrix();
+    renderer.render(scene, camera);
+    octx.drawImage(canvas, 0, 0);
+    camera.position.copy(savedPos);
+    camera.updateProjectionMatrix();
+    dissolve = 1; dissolveActive = true;
+    overlay.style.opacity = '1';
+  }
+  function tickDissolve(dt) {
+    if (!dissolveActive) return;
+    dissolve -= dt / 0.44;
+    if (dissolve <= 0) {
+      dissolveActive = false;
+      overlay.style.opacity = '0';
+      return;
+    }
+    overlay.style.opacity = dissolve.toFixed(3);
+  }
 
   const controls = new OrbitControls(camera, canvas);
   controls.enabled = false;
@@ -69,8 +127,8 @@ export function createTour({ camera, renderer, scene, onProgress }) {
   controls.dampingFactor = 0.08;
   controls.minDistance = 5;
   controls.maxDistance = 600;
+  controls.minPolarAngle = 0.02;
   controls.maxPolarAngle = Math.PI * 0.495;
-  // OrbitControls sets touch-action none; restore native pan while following tour.
   const restoreTouch = () => { canvas.style.touchAction = state.orbitEnabled ? 'none' : 'pan-y'; };
   restoreTouch();
 
@@ -78,41 +136,50 @@ export function createTour({ camera, renderer, scene, onProgress }) {
     state.orbitEnabled = !!on;
     controls.enabled = state.orbitEnabled;
     if (state.orbitEnabled) {
+      // initialize from the actual shot: no jump, even when looking sharply up
       controls.target.copy(state.lookAt);
+      const off = camera.position.clone().sub(controls.target);
+      const r = off.length();
+      const polar = Math.acos(THREE.MathUtils.clamp(off.y / r, -1, 1));
+      controls.minPolarAngle = 0.02;
+      controls.maxPolarAngle = polar > Math.PI / 2 ? Math.PI - 0.02 : Math.PI * 0.495;
       controls.update();
+    } else {
+      controls.maxPolarAngle = Math.PI * 0.495;
     }
     restoreTouch();
   }
 
+  // chapter AND view always reflect the DISPLAYED progress
+  function updateChapter(p) {
+    let cur = CHAPTERS[0];
+    for (let i = 0; i < CHAPTER_BOUNDS.length; i++) if (p >= CHAPTER_BOUNDS[i] - 1e-9) cur = CHAPTERS[i + 1];
+    state.chapter = cur.id;
+    state.view = cur.id;
+  }
   function setProgress(p, snap = false) {
     p = Math.max(0, Math.min(1, Number(p) || 0));
     state.target = p;
     if (snap) {
       state.progress = p;
-      sampleRoute(p, _pos, _tgt, _fov);
+      sampleReel(p, _pos, _tgt, _fov);
       camera.position.copy(_pos);
       state.lookAt.copy(_tgt);
       camera.lookAt(_tgt);
-      state.fov = state.targetFov = _fov.value;
+      state.fov = _fov.value;
       camera.fov = state.fov;
       camera.updateProjectionMatrix();
     }
     updateChapter(p);
   }
-  function updateChapter(p) {
-    let cur = CHAPTERS[0];
-    for (const c of CHAPTERS) if (p >= c.p - 0.001) cur = c;
-    state.chapter = cur.id;
-  }
   function setView(id) {
     const c = CHAPTERS.find(c => c.id === id);
     if (!c) return false;
-    state.view = c.id;
     setProgress(c.p, true);
     return true;
   }
 
-  // pointer parallax (subtle, damped)
+  // subtle pointer parallax, much smaller on close-ups
   let px = 0, py = 0;
   function onPointer(e) {
     if (state.orbitEnabled) return;
@@ -121,40 +188,63 @@ export function createTour({ camera, renderer, scene, onProgress }) {
   }
   window.addEventListener('pointermove', onPointer, { passive: true });
 
+  let lastReel = reelIndex(0);
+  let firstUpdate = true;
   function update(dt) {
-    // time-based damping: converges on slow renderers too
-    const k = 1 - Math.exp(-dt * 3.2);
+    // elapsed-time damping: immediate on small scrolls, settles ~1.5 s on jumps
+    const k = 1 - Math.exp(-dt * 4.5);
     state.progress += (state.target - state.progress) * k;
     if (Math.abs(state.target - state.progress) < 0.0004) state.progress = state.target;
-    state.parallaxT.set(px, py);
     const kp = 1 - Math.exp(-dt * 2.5);
+    state.parallaxT.set(px, py);
     state.parallax.lerp(state.parallaxT, kp);
+    updateChapter(state.progress);
 
-    sampleRoute(state.progress, _pos, _tgt, _fov);
-    state.targetFov = _fov.value;
-    state.fov += (state.targetFov - state.fov) * k;
+    const reel = reelIndex(state.progress);
+    if (reel !== lastReel && !firstUpdate) {
+      // cut: capture the outgoing frame BEFORE visibility toggles
+      startDissolve(camera.position, state.lookAt);
+    }
+    lastReel = reel;
+    firstUpdate = false;
+    tickDissolve(dt);
+
+    sampleReel(state.progress, _pos, _tgt, _fov);
+    state.fov = _fov.value; // direct, no extra filtering
 
     if (state.orbitEnabled) {
       controls.update();
+      // never go underground or inside the subject
+      camera.position.y = Math.max(camera.position.y, 1.5);
+      const d = camera.position.distanceTo(controls.target);
+      if (d < 4) {
+        const dir = camera.position.clone().sub(controls.target).normalize();
+        camera.position.copy(controls.target).addScaledVector(dir, 4);
+      }
     } else {
-      // mobile: pull camera back for landscape subjects, keep vertical FOV sane
-      const aspect = camera.aspect;
-      const pull = aspect < 0.8 ? 1.35 : 1.0;
       const dir = _pos.clone().sub(_tgt);
       const dist = dir.length();
       dir.normalize();
-      const base = _tgt.clone().add(dir.multiplyScalar(dist * pull));
-      // subtle damped parallax offset perpendicular to view
+      const base = _tgt.clone().add(dir.multiplyScalar(dist));
+      base.y = Math.max(base.y, 2.5); // keep above the roofs it crosses
       const right = new THREE.Vector3().crossVectors(dir, camera.up).normalize();
       const up = new THREE.Vector3().crossVectors(right, dir).normalize();
-      base.addScaledVector(right, state.parallax.x * Math.min(3.5, dist * 0.02));
-      base.addScaledVector(up, -state.parallax.y * Math.min(2.5, dist * 0.015));
+      const close = dist < 30 ? 0.35 : 1;
+      base.addScaledVector(right, state.parallax.x * Math.min(3.5, dist * 0.02) * close);
+      base.addScaledVector(up, -state.parallax.y * Math.min(2.5, dist * 0.015) * close);
       camera.position.copy(base);
       state.lookAt.copy(_tgt);
       camera.lookAt(_tgt);
     }
-    if (Math.abs(camera.fov - state.fov) > 0.01) {
-      camera.fov = state.fov;
+    // director FOV is vertical at 16:9; only widen for aspects below 1.70
+    const aspect = camera.aspect;
+    let vFov = state.fov;
+    if (aspect < 1.7) {
+      const halfTan = Math.tan(THREE.MathUtils.degToRad(state.fov) / 2) * (1.7 / aspect);
+      vFov = 2 * Math.atan(halfTan) * (180 / Math.PI);
+    }
+    if (Math.abs(camera.fov - vFov) > 0.01) {
+      camera.fov = vFov;
       camera.updateProjectionMatrix();
     }
     scene.userData.cameraPos = camera.position;
@@ -174,6 +264,6 @@ export function createTour({ camera, renderer, scene, onProgress }) {
   return {
     state, controls,
     update, setProgress, setView, setOrbitEnabled, getState,
-    dispose() { window.removeEventListener('pointermove', onPointer); controls.dispose(); },
+    dispose() { window.removeEventListener('pointermove', onPointer); controls.dispose(); overlay.remove(); },
   };
 }
