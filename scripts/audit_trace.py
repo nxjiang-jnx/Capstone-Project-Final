@@ -202,6 +202,26 @@ def replay(repo, parent, commit, writes):
     return {p: {"sha256": digest(files[p]), "writes": evidence[p]} for p in sorted(changed)}
 
 
+def rejected_context(rows):
+    """Only a terminal vLLM input-length rejection with no generated output can resume."""
+    if len(rows) < 2:
+        return False
+    event, finish = rows[-2:]
+    prefix = "HTTP 400 Bad Request: "
+    error = event.get("error") or ""
+    if (event.get("type") != "llm" or not error.startswith(prefix)
+            or event.get("output", False) is not None or event.get("usage") != {}
+            or event.get("request_id") != "" or not event.get("step")
+            or finish.get("steps") != event["step"] or finish.get("reason") != "llm_error: " + error):
+        return False
+    try:
+        info = json.loads(error[len(prefix):])["error"]
+        return (info["code"] == 400 and info["type"] == "BadRequestError"
+                and info["param"] == "input_tokens" and "maximum context length" in info["message"])
+    except (ValueError, KeyError, TypeError):
+        return False
+
+
 def collect_attempt(repo, folder, module, parent, *, final, seen):
     """Walk explicit continuations, keeping every attempt's raw evidence separate."""
     run = folder.name
@@ -215,9 +235,9 @@ def collect_attempt(repo, folder, module, parent, *, final, seen):
         check(finish["status"] == "completed" and finish["reason"] == "verified_and_done",
               "Run has no verified finish")
     else:
-        check(finish["status"] == "failed" and finish["reason"] in {
+        check(finish["status"] == "failed" and (finish["reason"] in {
             "max_steps_exceeded", "wall_time_exceeded", "token_budget_exceeded", "repair_cycle_limit"
-        }, "Continuation needs a closed, unsuccessful attempt")
+        } or rejected_context(rows)), "Continuation needs a closed, unsuccessful attempt")
     command = ["python3", f"tasks/verify_{module.split('-')[0]}.py"]
     task = "tasks/" + module.replace("-", "_") + ".md"
     spec = blob(repo, parent, task).decode()

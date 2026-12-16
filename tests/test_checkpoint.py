@@ -10,6 +10,19 @@ from scripts import audit_trace
 
 
 class CheckpointTest(unittest.TestCase):
+    def test_input_length_rejection_must_be_terminal_and_empty(self):
+        def trace(param="input_tokens", **changes):
+            error = "HTTP 400 Bad Request: " + json.dumps({"error": {
+                "type": "BadRequestError", "param": param, "code": 400,
+                "message": "This model's maximum context length is 32768 tokens."}})
+            row = dict(type="llm", step=14, request_id="", error=error, output=None, usage={})
+            return [{**row, **changes}, dict(steps=14, reason="llm_error: " + error)]
+
+        self.assertTrue(audit_trace.rejected_context(trace()))
+        for rows in [trace("model"), trace(output={}), trace(step=13),
+                     trace(usage={"completion_tokens": 7}), trace(request_id="chatcmpl-1")]:
+            self.assertFalse(audit_trace.rejected_context(rows))
+
     def test_replay_only_reads_and_fails_on_foreign_files(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
