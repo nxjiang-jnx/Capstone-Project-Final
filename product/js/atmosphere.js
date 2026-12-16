@@ -84,8 +84,9 @@ export function createAtmosphere(scene, renderer) {
         col = mix(col, uTop, smoothstep(0.13, 0.25, h));
         // small luminous sun disc (~1 degree) with tight core and soft halo
         float sd = max(dot(d, normalize(uSunDir)), 0.0);
-        float sunVis = 1.0 - uNight * 0.95; // suppress direct solar glare at night
-        col += uSunColor * sunVis * (pow(sd, 9000.0) * 3.0 + pow(sd, 900.0) * 1.2 + pow(sd, 60.0) * 0.35 + pow(sd, 8.0) * 0.10);
+        float sunVis = 1.0 - uNight; // no sun at night
+        float core = smoothstep(0.99978, 0.99988, sd); // crisp ~28px disc at 1280w
+        col += uSunColor * sunVis * (core * 3.0 + pow(sd, 900.0) * 0.23 + pow(sd, 60.0) * 0.12);
         // long thin high clouds near the sun band
         if (d.y > 0.015) {
           vec2 uv = d.xz / (d.y + 0.12) * 1.6;
@@ -126,7 +127,7 @@ export function createAtmosphere(scene, renderer) {
       const t = i / N;
       let v = 0;
       for (const h of H) v += h.a * Math.sin(t * h.f * 6.283 + h.ph);
-      prof[i] = 0.5 + 0.5 * v;
+      prof[i] = 0.64 + 0.116 * v;
     }
     // minimal smoothing to keep craggy detail
     const sm = new Float32Array(N + 1);
@@ -139,15 +140,16 @@ export function createAtmosphere(scene, renderer) {
     // vertical gradient: solid at ridge, mist near feet, fading to transparent
     const grad = ctx.createLinearGradient(0, 0, 0, 256);
     grad.addColorStop(0, color);
-    grad.addColorStop(0.5, color);
-    grad.addColorStop(0.85, 'rgba(200,210,225,0.3)');
-    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    grad.addColorStop(0.55, color);
+    grad.addColorStop(0.85, 'rgba(200,210,225,0.18)');
+    grad.addColorStop(0.97, 'rgba(200,210,225,0.05)');
+    grad.addColorStop(1, color); // base stays solid, continuous to the ground
     ctx.fillStyle = grad;
     ctx.beginPath();
     ctx.moveTo(0, 256);
     for (let i = 0; i <= N; i++) {
       const x = (i / N) * 4096;
-      const y = 256 - (256 - 60) * (0.3 + 0.7 * sm[i]);
+      const y = 256 - (256 - 60) * (0.35 + 0.6 * sm[i]);
       ctx.lineTo(x, y);
     }
     ctx.lineTo(4096, 256);
@@ -162,9 +164,9 @@ export function createAtmosphere(scene, renderer) {
     return mesh;
   }
   const ridges = [
-    ridgeLayer(1150, 55, '#7a86a0', 11, 0.5),
-    ridgeLayer(1280, 75, '#66738f', 29, 0.42),
-    ridgeLayer(1420, 95, '#525f7c', 47, 0.34),
+    ridgeLayer(1150, 55, '#7a86a0', 11, 0.42),
+    ridgeLayer(1280, 75, '#66738f', 29, 0.32),
+    ridgeLayer(1420, 95, '#525f7c', 47, 0.24),
   ];
   ridges.forEach(r => scene.add(r));
 

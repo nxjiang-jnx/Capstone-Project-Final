@@ -4,6 +4,7 @@ import { createAtmosphere } from './atmosphere.js';
 import { buildUrbanBase } from './urban_base.js';
 import { createTour } from './tour.js';
 import { buildForbiddenCity } from './landmarks/forbidden_city.js';
+import { createDistricts } from './districts.js';
 
 const canvas = document.getElementById('stage');
 const progressFill = document.getElementById('progress-fill');
@@ -118,6 +119,7 @@ function loop() {
   const dt = Math.min(rawDt, 0.1);
 
   tour.update(dt);
+  districts.apply(tour.state.progress);
   atmosphere.update(rawDt);
   urban.update(dt);
   for (const fn of updateCallbacks) fn(dt);
@@ -131,6 +133,7 @@ function loop() {
 
 /* ---------- landmark districts (registered before the first loop call) ---------- */
 buildForbiddenCity(scene, registerLandmark, atmosphere);
+const districts = createDistricts(scene, landmarks, atmosphere);
 
 loop();
 

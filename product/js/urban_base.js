@@ -549,8 +549,8 @@ export function buildUrbanBase(scene, atmosphere, renderer) {
     const mode = atmosphere.mode;
     bldgs.material = mode === 'night' ? facadeNightMats[0] : mode === 'dusk' ? facadeDuskMats[0] : facadeMats[0];
     // warm office lights: luminous at night, subtle at dusk, off in day
-    facadeNightMats.forEach(m => { m.emissiveIntensity = mode === 'night' ? 1.05 : 0; });
-    facadeDuskMats.forEach(m => { m.emissiveIntensity = mode === 'dusk' ? 0.135 : 0; });
+    facadeNightMats.forEach(m => { m.emissiveIntensity = mode === 'night' ? 0.6 : 0; });
+    facadeDuskMats.forEach(m => { m.emissiveIntensity = mode === 'dusk' ? 0.08 : 0; });
     lampUpdate(); carUpdate();
   }
   atmosphere.onModeChange(onModeChange);
