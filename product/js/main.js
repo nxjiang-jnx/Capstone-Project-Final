@@ -39,6 +39,7 @@ const tour = createTour({
 const explorer = createExplorer({
   camera,
   canvas,
+  scene,
   tour,
   onEnter() {
     if (window.__ui) { window.__ui.stopTour(); window.__ui.setOrbit(false); }

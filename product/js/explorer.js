@@ -2,6 +2,7 @@
 // Independent controller: takes over the real camera, freezes scroll,
 // restores the captured pose on exit. No second render loop.
 import * as THREE from 'three';
+import { getClearanceObstacles, getFloor, stepWithClearance } from './clearance.js';
 
 const BOUNDS = {
   forbidden_city: { x: [-58, 58], y: [4, 58], z: [12, 166] },
@@ -31,7 +32,7 @@ export function confineCamera(oldPos, desired, district) {
   );
 }
 
-export function createExplorer({ camera, canvas, tour, onEnter, onExit }) {
+export function createExplorer({ camera, canvas, scene, tour, onEnter, onExit }) {
   let active = false;
   let district = 'forbidden_city';
   let yaw = 0, pitch = 0;
@@ -106,8 +107,16 @@ export function createExplorer({ camera, canvas, tour, onEnter, onExit }) {
     if (held.has('ArrowDown')) pitch = THREE.MathUtils.clamp(pitch - lk, -PITCH_LIMIT, PITCH_LIMIT);
 
     if (move.lengthSq() > 0) {
-      const desired = camera.position.clone().add(move);
-      camera.position.copy(confineCamera(camera.position, desired, district));
+      // analytic wall clearance: substepped, per-component, current district only
+      const obstacles = getClearanceObstacles(district, scene);
+      const [cx, cy, cz] = stepWithClearance(
+        camera.position.x, camera.position.y, camera.position.z,
+        move.x, move.y, move.z, obstacles
+      );
+      // clamp the already-resolved position to district bounds and floor
+      const clamped = confineCamera(camera.position, new THREE.Vector3(cx, cy, cz), district);
+      const floor = getFloor(district);
+      camera.position.set(clamped.x, Math.max(clamped.y, floor), clamped.z);
     }
     applyAngles();
   }
