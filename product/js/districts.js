@@ -167,14 +167,6 @@ function buildParkSetting(scene) {
   field.rotation.x = -Math.PI / 2;
   field.receiveShadow = true;
   g.add(field);
-  // light stone podium ONLY under the future venue plot
-  const podium = new THREE.Mesh(
-    new THREE.BoxGeometry(103, 0.03, 94),
-    new THREE.MeshStandardMaterial({ map: marblePavingTexture(5), roughness: 0.85 }),
-  );
-  podium.position.set(-80.5, 0.015, -59);
-  podium.receiveShadow = true;
-  g.add(podium);
   // dense canopy bands around the venue plot; inside kept completely clear
   const avoid = (x, z) =>
     (x > -142 && x < -19 && z > -116 && z < -2) || // 10m margin around plot
