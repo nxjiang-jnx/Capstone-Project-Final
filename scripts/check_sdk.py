@@ -12,8 +12,9 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 MINIMUM = {
-    "forbidden_city": {"roof": 2, "bridge": 5},
-    "cbd": {"prism": 4, "tower": 3, "glass": 1},
+    # Include the double eaves of all four corner towers and the hill pavilion.
+    "forbidden_city": {"roof": 19, "bridge": 5},
+    "cbd": {"prism": 4, "tower": 6, "glass": 8},
     "olympic": {"lattice": 1, "membrane": 1},
 }
 

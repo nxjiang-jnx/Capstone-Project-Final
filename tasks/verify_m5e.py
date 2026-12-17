@@ -25,11 +25,34 @@ PARK_PROBE = """() => {
         const size=box.getSize(v);
         if(size.z>58 && size.x>5 && box.max.y<1.2)masks.add(o);
     });
-    for(let z=-86;z<=-24;z+=2) {
-        for(let x=-37;x<=-18;x++){
-            ray.set(v.set(x,8,z),down);
-            if(ray.intersectObjects([...masks],false).length){samples++;break;}
+    // A single hit per row can hide a missing triangle in every quad.
+    // Measure the widest continuous run across the channel and inspect
+    // winding in world space, independent of the material's culling mode.
+    let up=0, downFacing=0;
+    const a=new T.Vector3(), b=new T.Vector3(), c=new T.Vector3();
+    for(const mesh of masks){
+        const geometry=mesh.geometry, index=geometry.index;
+        const n=index?.count ?? geometry.attributes.position.count;
+        for(let i=0;i<n;i+=3){
+            for(const [j,p] of [[i,a],[i+1,b],[i+2,c]]){
+                mesh.getVertexPosition(index ? index.getX(j) : j,p);
+                p.applyMatrix4(mesh.matrixWorld);
+            }
+            const y=b.sub(a).cross(c.sub(a)).y;
+            if(y>1e-6) up++;
+            if(y<-1e-6) downFacing++;
         }
+    }
+    const surfaces=[...masks], widths=[];
+    for(let z=-86;z<=-24;z+=2) {
+        let run=0,best=0;
+        for(let x=-40;x<=-15;x+=.5){
+            ray.set(v.set(x,8,z),down);
+            run=ray.intersectObjects(surfaces,false).length ? run+1 : 0;
+            best=Math.max(best,run);
+        }
+        widths.push(best*.5);
+        if(best>=14)samples++;
     }
     cube.traverseVisible(o=>{
         if(!o.isMesh)return;
@@ -49,7 +72,7 @@ PARK_PROBE = """() => {
         if(v.x>16 && v.x<20 && v.y<.15 && box.min.y>2 && box.max.y<2.3)
             pitch=[v.x,v.z].map(x=>+x.toFixed(2));
     });
-    return {...data,samples,leaves,glow,reflection,pitch};
+    return {...data,samples,up,downFacing,narrowest:Math.min(...widths),leaves,glow,reflection,pitch};
 }"""
 
 
@@ -71,6 +94,9 @@ def main():
         if data.get("samples",0) < 28:
             errors.append(f"Expected a continuous upward-facing low-roughness blue lake, "
                           f"found {data.get('samples')} out of 32 cross sections")
+        if data.get("up", 0) < 158 or data.get("downFacing", 0):
+            errors.append(f"Check both triangles per section of the lake. "
+                          f"Up {data.get('up')}, down {data.get('downFacing')}")
         if data.get("leaves",0) < 12:
             errors.append("Missing alpha-tested leafy garden crowns in the Olympic plaza")
         if not data.get("reflection"):
