@@ -24,6 +24,9 @@ def emblem(page):
         if(!mark)return null;
         const shape=mark instanceof SVGGeometryElement ? mark : mark.querySelector('path,polyline,polygon');
         if(!shape || !shape.checkVisibility({opacityProperty:true,visibilityProperty:true}))return null;
+        if(/NaN|Infinity/.test(shape.getAttribute("d") || ""))return null;
+        const box=shape.getBBox();
+        if(Math.abs(box.x+10)>.1 || Math.abs(box.width-20)>.1)return null;
         const length=shape.getTotalLength();
         if(!length)return null;
         return Array.from({length:25}, (_,i)=>{
@@ -31,7 +34,7 @@ def emblem(page):
             return [point.x,point.y];
         });
     }""")
-    require(points, "The changing architectural outline is missing or hidden")
+    require(points, "The architectural outline is missing, clipped, or has invalid points")
     return points
 
 
@@ -64,9 +67,11 @@ def check_tour(page, entry, folder):
     page.wait_for_timeout(800)
     require(not page.evaluate(LAYOUT)["cards"], "Narrative still visible in immersive mode")
     page.screenshot(path=folder / "immersive.png")
-    page.keyboard.press("Escape")
+    page.locator("#restore-ui:visible").focus()
+    page.keyboard.press("Enter")
     page.wait_for_timeout(800)
-    require(page.evaluate(LAYOUT)["cards"], "Escape did not restore the narrative")
+    require(page.evaluate(LAYOUT)["cards"], "Enter did not restore the narrative")
+    require(not page.locator("#restore-ui").is_visible(), "Restore button covers the orbit control")
     page.locator("#orbit-toggle").click()
     page.wait_for_function("() => __app.getState().orbitEnabled")
     page.mouse.move(640, 350)
@@ -110,7 +115,7 @@ def check_desktop(page, entry, folder):
     page.wait_for_function("() => window.__sceneReady === true", timeout=30000)
     page.wait_for_timeout(800)
     progress = page.evaluate("() => __app.getState().progress")
-    sizes = [(1024, 768), (1366, 768), (1440, 900), (1920, 1080), (1920, 810)]
+    sizes = [(1024, 720), (1280, 720), (1366, 768), (1440, 900), (1920, 1080), (1920, 810)]
     for w, h in sizes:
         page.set_viewport_size({"width": w, "height": h})
         page.wait_for_timeout(900)
@@ -126,8 +131,12 @@ def check_desktop(page, entry, folder):
           '[data-nav],[data-mode],#orbit-toggle,#explore-toggle,#tour-toggle,#immersive-toggle')]
           .filter(e=>e.checkVisibility({opacityProperty:true,visibilityProperty:true}))
           .map(e=>{const r=e.getBoundingClientRect();
-            return {tag:e.id||e.dataset.nav||e.dataset.mode,x:r.x,y:r.y,w:r.width,h:r.height};})""")
+            const hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+            return {tag:e.id||e.dataset.nav||e.dataset.mode,x:r.x,y:r.y,w:r.width,h:r.height,
+              label:e.innerText.trim(),accessible:e.contains(hit)};})""")
+        require(len(boxes) >= 12, f"Missing desktop controls at {w}x{h}")
         for i, box in enumerate(boxes):
+            require(box["accessible"] and box["label"], f"{w}x{h} hidden control or label {box}")
             require(box["x"]>=-2 and box["x"]+box["w"]<=w+2 and box["y"]>=-2 and
                     box["y"]+box["h"]<=h+2, f"{w}x{h} clipped control {box}")
             for b in boxes[:i]:
@@ -148,6 +157,33 @@ def check_desktop(page, entry, folder):
     require(not errors, str(errors))
     check_outline(outlines)
     return {"resizes": sizes, "locations": visits, "reversible_outline": True}
+
+
+def check_lighting(page, entry):
+    """Cover both the physical lighting and the control state on returning to automatic light."""
+    page.goto(entry + "?p=0.89&mode=day", wait_until="domcontentloaded", timeout=60000)
+    page.wait_for_function("() => window.__ui && window.__sceneReady", timeout=45000)
+    states = []
+
+    def check(mode, button):
+        page.wait_for_function("m => __app.getState().mode === m", arg=mode, timeout=9000)
+        page.wait_for_timeout(600)
+        active = page.locator("[data-mode].active").evaluate_all("els => els.map(e=>e.dataset.mode)")
+        require(active == [button], f"Expected {button} as the sole active choice at {mode}, saw {active}")
+        states.append([mode, button])
+
+    check("day", "day")
+    page.locator('[data-mode="auto"]').click()
+    check("night", "auto")
+    page.locator('[data-nav="cbd"]').click()
+    check("dusk", "auto")
+    page.locator('[data-mode="dusk"]').click()
+    check("dusk", "dusk")
+    page.locator('[data-nav="night"]').click()
+    check("dusk", "dusk")
+    page.locator('[data-mode="auto"]').click()
+    check("night", "auto")
+    return states
 
 
 def main():
@@ -178,7 +214,7 @@ def main():
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel=args.channel, headless=True,
                                      args=["--enable-webgl", "--enable-unsafe-swiftshader"])
-        checks = ["tour", "desktop"]
+        checks = ["tour", "desktop", "lighting"]
         if args.flight:
             checks.extend(["flight", "clearance"])
         for check in checks:
@@ -192,6 +228,8 @@ def main():
                     exercise_clearance(page, url, folder, result)
                 elif check == "desktop":
                     result[check] = check_desktop(page, url, folder)
+                elif check == "lighting":
+                    result[check] = check_lighting(page, url)
                 else:
                     check_page(page, url, folder, result)
                     result["tour"] = check_tour(page, url, folder)
