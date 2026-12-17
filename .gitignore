@@ -5,6 +5,9 @@ __pycache__/
 .pytest_cache/
 .venv/
 venv/
+node_modules/
+.DS_Store
+Thumbs.db
 
 # 严禁提交模型权重、解密数据集或密钥
 *.safetensors
@@ -31,3 +34,7 @@ traces/*
 !traces/.gitkeep
 .delivery/
 .runs/
+
+# 课程材料在开发机与 Spark 单独同步，避免把未填完的报告和编译文件推到公开仓库。
+/group-report/
+/开发日志模板.md

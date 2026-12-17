@@ -1,6 +1,6 @@
 # 京华漫游 · 第 2 组期末大作业
 
-用桌面版 Chrome 或 Edge 打开仓库根目录的 [index.html](./index.html)。下载到电脑后双击即可离线运行，浏览器需支持 WebGL 2。页面已内嵌 Three.js 和全部场景资源。
+**下载 [index.html](./index.html)，用桌面版 Chrome 或 Edge 打开。** 只需这一个文件，浏览器需支持 WebGL 2。页面已内嵌 Three.js、场景资源和许可，可完全离线运行。在 GitHub 查看源码时，点击文件右上角的「Download raw file」保存网页。
 
 建议第一次观看时点击右下角的「自动漫游」，再点「沉浸」。约 80 秒的镜头从故宫中轴线出发，经国贸到达奥林匹克公园，最后回到国贸夜景。故宫、国贸和奥林匹克公园使用独立的场景与周边环境，跨区时画面叠化切换。建筑采用参数化造型，各区根据镜头调整比例和距离。
 
@@ -21,7 +21,9 @@
 
 在仓库根目录运行 `python -m http.server 18745 --bind 127.0.0.1 --directory product`，然后打开 [本地预览](http://127.0.0.1:18745/)。模块化源码使用浏览器的 ES 模块和本地 Three.js r170，直接双击源码目录下的文件可能触发浏览器跨域限制。
 
-`product/vendor/arch_sdk.js` 是建筑组件入口。`product/js/geo_kit.js` 转发这些组件，并提供纹理、随机数和批量实例化工具。建筑与场景均在 `product/` 内实现，网页运行时不访问模型服务。
+在单台 DGX Spark 上，本组用 Qwen3.8-27B（FP8）先实现七类可复用构件，再通过同一套接口组装地标。故宫的太和殿和角楼都调用 `roof(w, d, h)`，通过面宽、进深和高度改变比例。国贸的塔楼与玻璃幕墙、鸟巢的钢梁和水立方的膜结构各有独立构件。
+
+[`product/vendor/arch_sdk.js`](./product/vendor/arch_sdk.js) 是建筑组件入口。[`product/js/geo_kit.js`](./product/js/geo_kit.js) 转发这些组件，并提供纹理、随机数和批量实例化工具。建筑与场景均在 `product/` 内实现，网页运行时不访问模型服务。
 
 如需从源码重新生成单文件网页，在 Python 3.10 或更新版本及 esbuild 0.25.12 环境下运行下列命令。esbuild 未加入 PATH 时，可加 `--esbuild` 指定可执行文件。
 
@@ -37,16 +39,20 @@ python scripts/check_sdk.py --channel chrome
 python scripts/check_release.py --channel chrome --flight
 ```
 
-## 目录结构
+## 仓库导航
 
-- `serving/`：DGX Spark 本地 `vLLM` 启动脚本（`start_baseline.sh` 与 `start_optimized.sh`，仅单变量切换 Prefix Caching）
-- `harness/`：自研极简 Coding Harness（沙箱、Trace、流式客户端、上下文管理、局部编辑、Three.js 自检、主循环、自动 Git 存证、CLI）
-- `eval/`：OdysseyBench 与 AppWorld 统一评测适配层及零依赖本地关键词检索 `KeywordChunkMemory`
-- `tasks/` 保存模块任务说明、镜头参数和只读验收脚本。最终镜头参数见 `tasks/specs/director.json`。
-- `product/`：主任务产物目录（Harness 唯一允许写入的目录）
-- `traces/`：两层关联 Trace（JSONL + `msgs/` 请求快照 + `service_metrics.json`）
-- `dev-log/`：按课程模板记录的开发日志
-- `tests/`：零 GPU 单元测试
+| 目录 | 用途 |
+| --- | --- |
+| [product/](./product/) | 网页源码、本地 Three.js 及七类建筑构件。模型只能在该目录的授权范围内写入。 |
+| [tasks/](./tasks/) | 任务说明、构件展台、只读验收脚本和[最终镜头参数](./tasks/specs/director.json)。 |
+| [scripts/](./scripts/) | 启动任务、回放 Trace、检查 SDK 调用、打包与离线交互验证。 |
+| [harness/](./harness/) | 编程智能体主循环、工具沙箱、上下文管理、浏览器自检和自动提交。 |
+| [serving/](./serving/) | DGX Spark 本地 vLLM 服务。对照组与优化组仅切换自动前缀缓存。 |
+| [eval/](./eval/) | OdysseyBench、AppWorld 适配器和本地关键词检索。 |
+| [tests/](./tests/) | Harness 与评测适配器的回归测试，涵盖工具权限、浏览器检查、续跑和 Trace。 |
+| [traces/](./traces/) | Spark 上的运行记录目录，原始请求和服务指标单独保存。 |
+| [dev-log/](./dev-log/) | [京华漫游开发日志](./dev-log/05-京华漫游-开发日志.md)和前期记录。 |
+| [licenses/](./licenses/) | 随网页分发的 Three.js 许可。 |
 
 ## 在 DGX Spark 上开发
 
@@ -59,13 +65,30 @@ python scripts/check_release.py --channel chrome --flight
 2. 各阶段由 `scripts/module.sh` 对应到 `tasks/` 下的任务和验收命令。脚本调用本组 Harness，在独立 Git 工作树中运行 Qwen。验收通过后才提交产物并合并。运行记录保存在 Spark 的 `traces/`，原始记录与模型权重均不随网页分发。
 3. 如需从组员本机访问模型，可建立 SSH 隧道。
    ```bash
-   ssh -N -L 8000:127.0.0.1:8102 group2@100.64.231.68
+   ssh -N -L 8000:127.0.0.1:8102 spark
    ```
-   隧道建立后将 `--base-url` 改为 `http://127.0.0.1:8000/v1` 即可复用 `eval.odyssey_adapter.OdysseyBenchRunner` 与 `eval.appworld_adapter.AppWorldRunner`。
+   将 `spark` 换成自己的 SSH 主机别名。隧道建立后，将客户端的 `--base-url` 设为 `http://127.0.0.1:8000/v1`。
 
-## 自检与单元测试（0 GPU 占用）
+## 在 Linux 上运行回归测试
+
+测试使用本地模拟服务和软件渲染，无需启动 vLLM 或加载权重。在安装了 Git、Node.js 和常用命令行工具的 Linux 环境中，使用 Python 3.12 和 Playwright Chromium。首次准备独立测试环境时运行以下命令。
 
 ```bash
-for f in serving/*.sh scripts/module.sh; do bash -n "$f"; done
-python3 -m unittest discover -s tests -v
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install playwright Pillow
+python -m playwright install chromium
 ```
+
+已有 Harness 虚拟环境时直接激活即可。如果 Chromium 安装在自定义缓存目录，请把 `PLAYWRIGHT_BROWSERS_PATH` 设为安装时使用的路径。从仓库根目录运行以下检查。
+
+```bash
+for f in serving/*.sh scripts/module.sh; do bash -n "$f" || exit 1; done
+python -B -m unittest discover -s tests -v
+```
+
+## 提交与分发
+
+演示只需根目录的 `index.html`。源码仓库保留测试、验收脚本和开发日志。分享当前提交的干净源码快照时，可执行 `git archive --format=zip --output=../Beijing-source.zip HEAD`。提交到课程分支时保留 Git 历史，以便核对自动提交与 Trace。
+
+模型权重、虚拟环境、AppWorld 解密数据、原始 Trace 和构建缓存均不随源码分发。课程报告与运行记录单独整理提交。
