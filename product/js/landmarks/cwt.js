@@ -70,6 +70,42 @@ function buildCWT_B() {
   return g;
 }
 
+// ---- street-level recessed lobby: dark glass, slim ribs, brushed canopy ----
+function buildLobby(root, x, z) {
+  const g = new THREE.Group();
+  g.name = 'cwt_lobby';
+  const dark = new THREE.MeshStandardMaterial({ color: 0x14181c, roughness: 0.25, metalness: 0.7 });
+  const rib = new THREE.MeshStandardMaterial({ color: 0xb8bdc4, metalness: 0.9, roughness: 0.35 });
+  const canopy = new THREE.MeshStandardMaterial({ color: 0x9aa0a8, metalness: 0.85, roughness: 0.45 });
+  const warm = new THREE.MeshStandardMaterial({ color: 0x2a2018, emissive: 0xffb066, emissiveIntensity: 0.6, roughness: 0.6 });
+  // recessed dark glass lobby, 3.2 high, inset from the 12.5/12 plan
+  const box = new THREE.Mesh(new THREE.BoxGeometry(11.4, 3.2, 11.4), dark);
+  box.position.y = 1.6;
+  g.add(box);
+  // warm interior glow plane just inside the glass
+  const glow = new THREE.Mesh(new THREE.BoxGeometry(10.6, 2.6, 10.6), warm);
+  glow.position.y = 1.5;
+  g.add(glow);
+  // slim metal ribs catching warm light, 12 around the perimeter
+  const ribGeo = new THREE.BoxGeometry(0.12, 3.2, 0.12);
+  const ribs = new THREE.InstancedMesh(ribGeo, rib, 12);
+  const m4 = new THREE.Matrix4();
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    m4.makeTranslation(Math.cos(a) * 5.78, 1.6, Math.sin(a) * 5.78);
+    ribs.setMatrixAt(i, m4);
+  }
+  ribs.castShadow = true;
+  g.add(ribs);
+  // small brushed metal canopy
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(6.1, 6.1, 0.18, 24), canopy);
+  cap.position.y = 3.35;
+  cap.castShadow = true;
+  g.add(cap);
+  g.position.set(x, 0, z);
+  return g;
+}
+
 // ---- filler offices: one prototype, cloned with transforms ----
 function buildFillers() {
   const g = new THREE.Group();
@@ -119,6 +155,7 @@ export function buildCWT(atmosphere) {
   const b = buildCWT_B();
   b.position.set(120, 0, -33);
   g.add(a, b, buildFillers());
+  g.add(buildLobby(a, 108, -6), buildLobby(b, 120, -33));
 
   const heroMats = [...tintGlazing(a, 0xaebcc9), ...tintGlazing(b, 0xa8b8c6)];
   const apply = () => {

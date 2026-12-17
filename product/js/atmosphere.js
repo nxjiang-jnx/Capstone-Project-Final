@@ -21,7 +21,7 @@ const PRESETS = {
     night: 0,
   },
   night: {
-    top: 0x0a1226, mid: 0x14203c, low: 0x2a3350, horizon: 0x51597e,
+    top: 0x0a1226, mid: 0x14203c, low: 0x2a3350, horizon: 0x3a4260,
     sun: 0xbfd0ff, sunPos: [160, 120, -200], sunI: 0.5,
     hemiSky: 0x3a4c78, hemiGround: 0x24201c, hemiI: 0.7,
     fog: 0x1a2136, fogD: 0.00345,
@@ -98,7 +98,7 @@ export function createAtmosphere(scene, renderer) {
         if (uNight > 0.01 && d.y > 0.05) {
           vec2 sp = d.xz / (d.y + 0.2) * 220.0;
           float st = step(0.9985, hash(floor(sp)));
-          col += vec3(0.9, 0.95, 1.0) * st * uNight * 0.8 * smoothstep(0.05, 0.3, d.y);
+          col += vec3(0.7, 0.78, 0.9) * st * uNight * 0.45 * smoothstep(0.05, 0.3, d.y);
         }
         gl_FragColor = vec4(col, 1.0);
         #include <colorspace_fragment>
@@ -137,14 +137,11 @@ export function createAtmosphere(scene, renderer) {
       sm[i] = acc / n;
     }
     ctx.clearRect(0, 0, 4096, 256);
-    // vertical gradient: solid at ridge, mist near feet, fading to transparent
-    const grad = ctx.createLinearGradient(0, 0, 0, 256);
-    grad.addColorStop(0, color);
-    grad.addColorStop(0.55, color);
-    grad.addColorStop(0.85, color);
-    grad.addColorStop(0.97, color);
-    grad.addColorStop(1, color); // base stays solid, continuous to the ground
-    ctx.fillStyle = grad;
+    // vertical gradient: full ridge color down to row ~135, then feather
+    // the feet into the ground haze (world y=0 is canvas row 175 of 256)
+    // draw the ridge silhouette in full color, then feather the feet into
+    // the ground haze with a destination-out gradient (world y=0 is row 175)
+    ctx.fillStyle = color;
     ctx.beginPath();
     ctx.moveTo(0, 256);
     for (let i = 0; i <= N; i++) {
@@ -155,6 +152,15 @@ export function createAtmosphere(scene, renderer) {
     ctx.lineTo(4096, 256);
     ctx.closePath();
     ctx.fill();
+    const fade = ctx.createLinearGradient(0, 0, 0, 256);
+    fade.addColorStop(0, 'rgba(0,0,0,0)');
+    fade.addColorStop(135 / 256, 'rgba(0,0,0,0)');
+    fade.addColorStop(175 / 256, 'rgba(0,0,0,1)');
+    fade.addColorStop(1, 'rgba(0,0,0,1)');
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.fillStyle = fade;
+    ctx.fillRect(0, 0, 4096, 256);
+    ctx.globalCompositeOperation = 'source-over';
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
     const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: alpha, side: THREE.DoubleSide, depthWrite: false, fog: false });
@@ -324,6 +330,7 @@ export function createAtmosphere(scene, renderer) {
       state._t = Math.min(1, state._t + dt / 2.2);
       const e = state._t * state._t * (3 - 2 * state._t);
       applyPreset(state._targetMode, e);
+      applyArtificial(); // lamps follow the same curve every frame
       if (state._t >= 1) { state._targetMode = null; state._fromMode = null; applyArtificial(); }
     }
   }

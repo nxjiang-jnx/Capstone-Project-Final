@@ -3,6 +3,7 @@
 // joined into one continuous circuit, plus L-shaped podium and forecourt.
 import * as THREE from 'three';
 import { prism } from 'arch_sdk';
+import { makeTree, contactShadow, lightPool } from './street.js';
 
 const SEED = 7;
 
@@ -18,7 +19,6 @@ function buildPodium() {
   const g = new THREE.Group();
   g.name = 'cctv_podium';
   const mat = new THREE.MeshStandardMaterial({ color: 0x9a9a94, roughness: 0.85, metalness: 0.05 });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x3c3e40, roughness: 0.9 });
   const box = (w, h, d, x, y, z, m = mat) => {
     const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
     b.position.set(x, y, z);
@@ -28,8 +28,48 @@ function buildPodium() {
   // L-shape: rear (west) arm + west arm, max height 5
   g.add(box(34, 5, 8, -1, 2.5, -10.5));   // rear arm along X
   g.add(box(8, 5, 24, -14, 2.5, 1.5));    // west arm along Z
-  // recessed entrance on the front (east-facing) side of the rear arm
-  g.add(box(10, 3.4, 0.6, 4, 1.7, -6.4, dark));
+  // horizontal ribbon of lobby glazing on the front (east-facing) side
+  const lobby = new THREE.MeshStandardMaterial({
+    color: 0x2a3a46, roughness: 0.15, metalness: 0.5,
+    emissive: 0xffb877, emissiveIntensity: 0.0,
+  });
+  g.add(box(26, 2.6, 0.35, -1, 1.5, -6.35, lobby));
+  // slim mullions across the ribbon
+  const mull = new THREE.MeshStandardMaterial({ color: 0x55585c, metalness: 0.7, roughness: 0.4 });
+  for (let i = 0; i < 13; i++) {
+    g.add(box(0.12, 2.6, 0.4, -13.5 + i * 2.25, 1.5, -6.35, mull));
+  }
+  // shaded entrance canopy over the central bay
+  const canopy = box(9, 0.22, 2.6, 4, 3.1, -5.4,
+    new THREE.MeshStandardMaterial({ color: 0x3c3e40, metalness: 0.6, roughness: 0.5 }));
+  g.add(canopy);
+  // metal posts
+  const postGeo = new THREE.CylinderGeometry(0.08, 0.08, 3.1, 6);
+  const postMat = new THREE.MeshStandardMaterial({ color: 0x6a6e72, metalness: 0.8, roughness: 0.35 });
+  for (const px of [0.2, 7.8]) {
+    const p = new THREE.Mesh(postGeo, postMat);
+    p.position.set(px, 1.55, -4.3);
+    p.castShadow = true;
+    g.add(p);
+  }
+  // warm indoor light plane just behind the glazing
+  const warm = new THREE.MeshBasicMaterial({ color: 0xffc887, transparent: true, opacity: 0.0 });
+  const warmPlane = new THREE.Mesh(new THREE.PlaneGeometry(25, 2.2), warm);
+  warmPlane.position.set(-1, 1.5, -6.55);
+  warmPlane.rotation.y = Math.PI;
+  g.add(warmPlane);
+  g.userData.lobby = lobby;
+  g.userData.warm = warm;
+  // subdued dark blue glass ribbon wrapping the exposed west-arm end
+  const endGlass = new THREE.MeshStandardMaterial({
+    color: 0x1e2c38, roughness: 0.2, metalness: 0.5,
+    emissive: 0x88aacc, emissiveIntensity: 0.0,
+  });
+  g.add(box(8.05, 4.55, 0.25, -14, 2.6, 13.77, endGlass));
+  for (let i = 0; i < 6; i++) {
+    g.add(box(0.09, 4.6, 0.1, -17.9 + i * 1.56, 2.6, 13.93, mull));
+  }
+  g.userData.endGlass = endGlass;
   // garden roofs
   const garden = new THREE.MeshStandardMaterial({ color: 0x5d7a4a, roughness: 1 });
   g.add(box(32, 0.5, 6, -1, 5.25, -10.5, garden));
@@ -61,17 +101,9 @@ function buildForecourt() {
     s.position.set(x, 1.3, z);
     g.add(t, s);
   }
-  // small tree groups at the terrace corners
-  const trunk = new THREE.MeshStandardMaterial({ color: 0x5a4632, roughness: 1 });
-  const leaf = new THREE.MeshStandardMaterial({ color: 0x4f6f3e, roughness: 1 });
-  const spots = [[-15, 5], [-15, 12], [15, 5], [15, 12]];
-  for (const [x, z] of spots) {
-    const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, 2, 6), trunk);
-    tr.position.set(x, 1.3, z);
-    const cr = new THREE.Mesh(new THREE.IcosahedronGeometry(1.2, 1), leaf);
-    cr.position.set(x, 3, z);
-    cr.castShadow = true;
-    g.add(tr, cr);
+  // four small trees on the entrance terraces (shared leaf helper)
+  for (const [x, z] of [[-15, 5], [-15, 12], [15, 5], [15, 12]]) {
+    g.add(makeTree(x, 1.5, z, 1.5));
   }
   return g;
 }
@@ -93,22 +125,39 @@ export function buildCCTV(atmosphere) {
     });
     g.add(p);
   }
-  g.add(buildPodium());
+  const podium = buildPodium();
+  g.add(podium);
   g.add(buildForecourt());
 
-  // warm lamps catching the underside of the loop
-  const lampA = new THREE.PointLight(0xffb066, 0, 40, 1.8);
-  lampA.position.set(0, 8, 5);
-  const lampB = new THREE.PointLight(0xffb066, 0, 30, 1.8);
-  lampB.position.set(8, 6, -4);
-  g.add(lampA, lampB);
+  // street-level detail: contact shadows + warm pool at the entrance
+  g.add(contactShadow(4, -4.2, 10, 3.4, 0.3));
+  const pool = lightPool(4, -3.6, 12, 4, 1);
+  g.add(pool);
+
+  // pale wash on the inside faces of the two sloping piers (no point lights)
+  const washMat = new THREE.MeshBasicMaterial({
+    color: 0xcfd8ff, transparent: true, opacity: 0,
+    blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+  });
+  const washGeo = new THREE.PlaneGeometry(10, 26);
+  const washA = new THREE.Mesh(washGeo, washMat);
+  washA.position.set(-8.5, 16, 7);
+  washA.rotation.set(0, 0.9, 0.09);
+  const washB = new THREE.Mesh(washGeo, washMat);
+  washB.position.set(8.5, 16, -7);
+  washB.rotation.set(0, -0.9, -0.09);
+  g.add(washA, washB);
 
   const apply = () => {
     const m = atmosphere ? atmosphere.mode : 'dusk';
-    const glass = m === 'night' ? 1.6 : m === 'dusk' ? 0.7 : 0.15;
+    // lift the loop's cool sky reflection so it reads against the night sky
+    const glass = m === 'night' ? 2.4 : m === 'dusk' ? 0.9 : 0.2;
     for (const gm of glassMats) gm.emissiveIntensity = glass;
-    lampA.intensity = m === 'night' ? 2.4 : m === 'dusk' ? 1.1 : 0;
-    lampB.intensity = m === 'night' ? 1.6 : m === 'dusk' ? 0.8 : 0;
+    washMat.opacity = m === 'night' ? 0.10 : m === 'dusk' ? 0.04 : 0;
+    podium.userData.lobby.emissiveIntensity = m === 'night' ? 1.1 : m === 'dusk' ? 0.4 : 0.05;
+    podium.userData.endGlass.emissiveIntensity = m === 'night' ? 0.5 : m === 'dusk' ? 0.2 : 0.02;
+    podium.userData.warm.opacity = m === 'night' ? 0.55 : m === 'dusk' ? 0.22 : 0.0;
+    pool.material.opacity = (m === 'night' ? 0.42 : m === 'dusk' ? 0.2 : 0.0) * pool.userData.poolIntensity;
   };
   apply();
   if (atmosphere) atmosphere.onModeChange(apply);
