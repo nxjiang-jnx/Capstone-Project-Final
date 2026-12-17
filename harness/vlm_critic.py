@@ -48,6 +48,34 @@ _STAGE_SUBJECTS = {
     "m2e-grove": "Continuity of the tree canopy outside the palace, dawn or dusk haze, and the foothills. Check the sightlines to the roof, terrace and bridges.",
     "m4b-framing": "Desktop cinematography through three geographically separate districts. Each view must show only one district. UI and labels follow later.",
     "m5-scroll-ui": "Complete exhibition. Review all visible controls, labels, composition and scene quality.",
+    "m5d-twilight": (
+        "At .48 check the sunset through the CCTV opening and its entrance. At .55 and 1 check "
+        "the whole skyline. At .615 and .655 the camera frames only the crown and upper floors of "
+        "China Zun. Look closely for detached fins, overhanging edges or interruptions in the glazing."
+    ),
+    "m5e-park": (
+        "At .69 check the open stadium bowl, stands and pitch. At .775 check the steel weave, "
+        "entrances, planting and sightline. At .82 check all three venues. From .89 the shot isolates "
+        "the Water Cube. Check the membrane, illuminated entrance and reflection on the south pool."
+    ),
+    "m5f-exhibit": (
+        "Read the titles and captions over their actual backgrounds and inspect the buttons, "
+        "active chapter, anchors and gold outline. Flag clipping, collision, poor contrast and "
+        "overlays that obscure the landmarks. Name the affected control and its screen location."
+    ),
+    "m5g-resources": (
+        "Inspect for rendering regressions after GPU warmup. Check for missing or untextured surfaces, "
+        "black patches and geometry leaking in from another location. Timing is measured separately."
+    ),
+    "m5h-orbit": (
+        "Check the initial composition, near-plane clipping and visibility of the main subject. "
+        "Drag and zoom limits are measured separately with real input."
+    ),
+    "m5i-swifts": (
+        "Look for small, curved bird silhouettes in the upper-left sky at 0 and upper right at .25. "
+        "Assess their shape, spacing and scale against the roofs at those shots. Check for stray "
+        "triangles or birds crossing the title. Wing deformation is measured separately on the mesh."
+    ),
 }
 
 
