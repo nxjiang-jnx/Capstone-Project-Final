@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { rng, instanced, marblePavingTexture, makeCanvasTexture, roof } from './geo_kit.js';
 import { buildGrove, hillHeight } from './grove.js';
 import { leafCanopy } from './leaf_kit.js';
+import { createSwifts } from './swifts.js';
 
 const C = h => new THREE.Color(h);
 
@@ -195,6 +196,7 @@ export function createDistricts(scene, landmarks, atmosphere) {
   const park = buildParkSetting(scene);
   const settings = { palace_setting: palace, park_setting: park };
   const urban = scene.getObjectByName('urban_base');
+  const swifts = createSwifts(palace);
   let lastKey = null;
   function apply(p) {
     const band = BANDS.find(b => p >= b.from && p < b.to) || BANDS[BANDS.length - 1];
@@ -206,6 +208,7 @@ export function createDistricts(scene, landmarks, atmosphere) {
       lastKey = key;
       atmosphere.bakeShadows();
     }
+    swifts.apply(p, atmosphere.mode);
   }
   apply(0); // first frame correct before the loop
   return { apply };
