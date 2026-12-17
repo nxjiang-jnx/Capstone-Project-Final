@@ -8,78 +8,76 @@ import { tower } from 'arch_sdk';
 
 const H = 96, BASE = 14.2, WAIST = 0.692, CROWN = 0.885, WAIST_Y = 53;
 
-// concave radius profile: base 1 -> waist .692 -> crown .885
-function radiusAt(y) {
-  const t = y / H;
-  const a = 1 + (WAIST - 1) * Math.pow(t / (WAIST_Y / H), 1.6);
-  const b = a + (CROWN - a) * Math.pow((t - WAIST_Y / H) / (1 - WAIST_Y / H), 1.35);
-  return Math.max(0.3, b);
-}
-
-function buildCrown() {
+// Crown detailing built directly from the SDK tower's glass mesh geometry.
+// The upper side grid: 3 rings x 81 positions (0..80 incl. seam), running
+// 4.36 units down from the highest point. Indices 0..79 are the exact top
+// outline in order around the whole facade at y=96; 80 is the closing
+// duplicate. 81..160 form the second band; 162..241 the fin bases.
+function buildCrown(ring) {
   const g = new THREE.Group();
   g.name = 'china_zun_crown';
-  const topY = H - 4.5;
-  const half = BASE * CROWN * 0.5; // 6.29 — square plan half-width at crown
-  // translucent crown shell fitted to the SQUARE plan (no circular cut-ins)
-  const shellMat = new THREE.MeshStandardMaterial({
-    color: 0xcfe0ef, metalness: 0.35, roughness: 0.18,
-    transparent: true, opacity: 0.55, side: THREE.DoubleSide,
+  const topY = H;
+  const lift = 0.025; // subtle radial raise to prevent z-flicker
+  // fine continuous rounded pale metal edge at the very top
+  const edgeMat = new THREE.MeshStandardMaterial({
+    color: 0xe8edf2, metalness: 0.95, roughness: 0.2,
+    emissive: 0xdfe9f2, emissiveIntensity: 0.25,
   });
-  const shell = new THREE.Mesh(
-    new THREE.BoxGeometry(BASE * CROWN * 1.04, 4.5, BASE * CROWN * 1.04),
-    shellMat
-  );
-  shell.position.y = topY + 2.25;
-  g.add(shell);
-  // four straight rows of 16 narrow pale silver verticals per facade,
-  // on the OUTSIDE at ±6.35 horizontal depth, following the slight flare
-  const bladeMat = new THREE.MeshStandardMaterial({
-    color: 0xe6ecf2, metalness: 0.9, roughness: 0.3,
-    emissive: 0xdfe9f2, emissiveIntensity: 0.35,
-  });
-  const bladeGeo = new THREE.BoxGeometry(0.14, 3.8, 0.14);
-  const D = 6.35; // one unchanging depth for all four faces
-  const blades = new THREE.InstancedMesh(bladeGeo, bladeMat, 4 * 16);
-  const m4 = new THREE.Matrix4();
-  let bi = 0;
-  for (const face of [0, 1, 2, 3]) {
-    for (let i = 0; i < 16; i++) {
-      const u = -5 + (i / 15) * 10; // -5 .. +5 along the face
-      const x = face === 0 ? u : face === 1 ? u : face === 2 ? D : -D;
-      const z = face === 0 ? D : face === 1 ? -D : face === 2 ? u : -u;
-      m4.makeTranslation(x, topY + 2.1, z);
-      blades.setMatrixAt(bi++, m4);
-    }
+  const edgePts = [];
+  for (let i = 0; i < 80; i++) {
+    const p = ring[i];
+    edgePts.push(new THREE.Vector3(p.x, topY - 0.05, p.z).addScaledVector(
+      new THREE.Vector3(p.x, 0, p.z).normalize(), lift));
   }
-  blades.castShadow = true;
-  g.add(blades);
-  // narrow silver continuous lip (square, not circular)
-  const lip = new THREE.Mesh(
-    new THREE.BoxGeometry(BASE * CROWN * 1.06, 0.1, BASE * CROWN * 1.06),
-    new THREE.MeshStandardMaterial({ color: 0xd8dde3, metalness: 0.9, roughness: 0.25, emissive: 0xfff2d8, emissiveIntensity: 0.4 })
+  const edge = new THREE.Mesh(
+    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(edgePts, true), 80, 0.09, 6, true),
+    edgeMat
   );
-  lip.position.y = topY + 4.05;
-  g.add(lip);
-  // slim chamfered parapet (square)
-  const parapet = new THREE.Mesh(
-    new THREE.BoxGeometry(BASE * CROWN * 1.08, 0.5, BASE * CROWN * 1.08),
-    new THREE.MeshStandardMaterial({ color: 0xc8ccd2, metalness: 0.8, roughness: 0.4 })
+  g.add(edge);
+  // luminous slender band just below the roof (indices 81..160)
+  const bandMat = new THREE.MeshStandardMaterial({
+    color: 0xcfd8e0, metalness: 0.8, roughness: 0.3,
+    emissive: 0xbfd4e8, emissiveIntensity: 0.5,
+  });
+  const bandPts = [];
+  for (let i = 81; i <= 160; i++) {
+    const p = ring[i];
+    bandPts.push(new THREE.Vector3(p.x, p.y, p.z).addScaledVector(
+      new THREE.Vector3(p.x, 0, p.z).normalize(), lift));
+  }
+  const band = new THREE.Mesh(
+    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(bandPts, true), 80, 0.05, 5, true),
+    bandMat
   );
-  parapet.position.y = topY + 4.7;
-  g.add(parapet);
-  // matte recessed top (no windows, no mechanical blocks, no spire)
-  const cap = new THREE.Mesh(
-    new THREE.BoxGeometry(BASE * CROWN * 0.98, 0.15, BASE * CROWN * 0.98),
-    new THREE.MeshStandardMaterial({ color: 0x8a8f96, roughness: 0.95 })
-  );
-  cap.position.y = topY + 4.45;
-  g.add(cap);
-  // two tiny red aviation beacons
+  g.add(band);
+  // delicate satin vertical fins: top index i -> base index i+162
+  const finMat = new THREE.MeshStandardMaterial({
+    color: 0xdde3e9, metalness: 0.9, roughness: 0.35,
+    emissive: 0xcfe0f0, emissiveIntensity: 0.15,
+  });
+  const FIN = 80;
+  const fins = new THREE.InstancedMesh(new THREE.BoxGeometry(0.07, 1, 0.07), finMat, FIN);
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+  const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), mid = new THREE.Vector3();
+  for (let i = 0; i < FIN; i++) {
+    const pt = ring[i], pb = ring[i + 162];
+    v1.set(pb.x, pb.y, pb.z);
+    v2.set(pt.x, pt.y, pt.z);
+    mid.copy(v1).add(v2).multiplyScalar(0.5);
+    const dir = new THREE.Vector3().subVectors(v2, v1).normalize();
+    q.setFromUnitVectors(up, dir);
+    const len = v1.distanceTo(v2);
+    m4.compose(mid, q, new THREE.Vector3(1, len, 1));
+    fins.setMatrixAt(i, m4);
+  }
+  fins.castShadow = true;
+  g.add(fins);
+  // a few very small aviation lights at real top positions
   const beaconMat = new THREE.MeshStandardMaterial({ color: 0x330000, emissive: 0xff2222, emissiveIntensity: 1.2 });
-  for (const s of [-1, 1]) {
-    const b = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), beaconMat);
-    b.position.set(s * half * 0.6, topY + 5.0, 0);
+  for (const i of [10, 36, 62]) {
+    const p = ring[i];
+    const b = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 6), beaconMat);
+    b.position.set(p.x, topY + 0.05, p.z);
     g.add(b);
   }
   return g;
@@ -99,6 +97,24 @@ function buildFoot() {
   const recess = new THREE.Mesh(new THREE.BoxGeometry(BASE * 0.9, 3.0, BASE * 0.9), dark);
   recess.position.y = 1.5;
   g.add(recess);
+  // ring of glass below the flared steel canopy
+  const glassRing = new THREE.Mesh(
+    new THREE.CylinderGeometry(BASE * 0.66, BASE * 0.66, 2.6, 24, 1, true),
+    new THREE.MeshStandardMaterial({
+      color: 0x1a222a, roughness: 0.2, metalness: 0.8,
+      emissive: 0xffb066, emissiveIntensity: 0.5, side: THREE.DoubleSide,
+    })
+  );
+  glassRing.position.y = 1.5;
+  g.add(glassRing);
+  // low stone planters and bollards at the foot
+  const stone = new THREE.MeshStandardMaterial({ color: 0x8a857c, roughness: 0.9 });
+  for (const a of [0.8, 2.3, 3.9, 5.4]) {
+    const pl = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.5, 0.9), stone);
+    pl.position.set(Math.cos(a) * 6.4, 0.25, Math.sin(a) * 6.4);
+    pl.rotation.y = -a;
+    g.add(pl);
+  }
   // canopy
   const canopy = new THREE.Mesh(new THREE.CylinderGeometry(BASE * 0.78, BASE * 0.78, 0.25, 24), steel);
   canopy.position.y = 3.4;
@@ -131,13 +147,31 @@ export function buildChinaZun(atmosphere) {
 
   // collect the SDK glazing material (first of the 3-material array)
   let glazing = null;
+  let glassMesh = null;
   t.traverse(o => {
     if (o.isMesh && Array.isArray(o.material) && o.material[0] && o.material[0].emissiveMap) {
       glazing = o.material[0];
+      glassMesh = o;
     }
   });
+  if (!glassMesh) {
+    t.traverse(o => {
+      if (o.isMesh && o.geometry && o.geometry.attributes.position &&
+          o.geometry.attributes.position.count >= 242) glassMesh = o;
+    });
+  }
 
-  g.add(buildCrown());
+  // exact top outline from the SDK glass geometry: 80 unique Vector3s
+  const ring = [];
+  if (glassMesh) {
+    const pos = glassMesh.geometry.attributes.position;
+    for (let i = 0; i < 242; i++) {
+      const v = new THREE.Vector3();
+      v.fromBufferAttribute(pos, i);
+      ring.push(v);
+    }
+  }
+  if (ring.length === 242) g.add(buildCrown(ring));
   g.add(buildFoot());
 
   const apply = () => {
@@ -145,7 +179,8 @@ export function buildChinaZun(atmosphere) {
     if (glazing) {
       glazing.emissiveIntensity = m === 'night' ? 8.5 : m === 'dusk' ? 0.55 : 0.12;
       glazing.emissive.setHex(m === 'night' ? 0xffe9c4 : m === 'dusk' ? 0xffb877 : 0x8899aa);
-      glazing.envMapIntensity = m === 'night' ? 2.4 : 1.0;
+      // bright blue sky reflection catches the curve of the shaft
+      glazing.envMapIntensity = m === 'night' ? 3.2 : m === 'dusk' ? 1.6 : 1.0;
     }
   };
   apply();

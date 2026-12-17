@@ -163,18 +163,21 @@ function paintFacadeNight(ctx, S) {
     for (let j = 0; j < ATLAS_ROWS; j++) {
       const wx = i * cw + cw * 0.08, wy = j * ch + ch * 0.10;
       const ww = cw * 0.84, wh = ch * 0.58;
-      // sparse warm office lights: whole suites of neighbors lit together
-      const suite = r() < 0.22;
-      if (suite) {
-        const warm = 190 + Math.floor(r() * 40);
-        ctx.fillStyle = `rgba(255,${warm},${warm * 0.55},0.95)`;
+      // sparse, subdued office lights: mostly neutral/cool, few warm
+      const roll = r();
+      if (roll < 0.10) {
+        // neutral grey-white offices
+        const v = 150 + Math.floor(r() * 40);
+        ctx.fillStyle = `rgba(${v},${v},${v - 10},0.55)`;
         ctx.fillRect(wx, wy, ww, wh);
-      } else if (r() < 0.08) {
-        ctx.fillStyle = 'rgba(255,215,150,0.8)';
+      } else if (roll < 0.17) {
+        // cool blue offices
+        ctx.fillStyle = 'rgba(170,195,235,0.5)';
         ctx.fillRect(wx, wy, ww, wh);
-      } else if (r() < 0.05) {
-        // a few cooler offices
-        ctx.fillStyle = 'rgba(200,220,255,0.7)';
+      } else if (roll < 0.21) {
+        // a few warm offices, dimmer than before
+        const warm = 170 + Math.floor(r() * 30);
+        ctx.fillStyle = `rgba(255,${warm},${warm * 0.6},0.45)`;
         ctx.fillRect(wx, wy, ww, wh);
       }
     }
@@ -535,7 +538,7 @@ export function buildUrbanBase(scene, atmosphere, renderer) {
     const mode = atmosphere.mode;
     bldgs.material = mode === 'night' ? facadeNightMats[0] : mode === 'dusk' ? facadeDuskMats[0] : facadeMats[0];
     // warm office lights: luminous at night, subtle at dusk, off in day
-    facadeNightMats.forEach(m => { m.emissiveIntensity = mode === 'night' ? 0.6 : 0; });
+    facadeNightMats.forEach(m => { m.emissiveIntensity = mode === 'night' ? 0.38 : 0; });
     facadeDuskMats.forEach(m => { m.emissiveIntensity = mode === 'dusk' ? 0.08 : 0; });
     lampUpdate(); carUpdate();
   }
