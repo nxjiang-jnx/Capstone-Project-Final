@@ -63,14 +63,6 @@ _STAGE_SUBJECTS = {
         "active chapter, anchors and gold outline. Flag clipping, collision, poor contrast and "
         "overlays that obscure the landmarks. Name the affected control and its screen location."
     ),
-    "m5g-resources": (
-        "Inspect for rendering regressions after GPU warmup. Check for missing or untextured surfaces, "
-        "black patches and geometry leaking in from another location. Timing is measured separately."
-    ),
-    "m5h-orbit": (
-        "Check the initial composition, near-plane clipping and visibility of the main subject. "
-        "Drag and zoom limits are measured separately with real input."
-    ),
     "m5i-swifts": (
         "Look for small, curved bird silhouettes in the upper-left sky at 0 and upper right at .25. "
         "Assess their shape, spacing and scale against the roofs at those shots. Check for stray "
