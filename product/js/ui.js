@@ -98,8 +98,20 @@ export function createUI({ app, tour, atmosphere, onFirstFrame }) {
       <button id="immersive-toggle" class="ghost-btn" aria-pressed="false" title="沉浸观看（隐藏界面）">
         <svg class="ic" viewBox="0 0 16 16" aria-hidden="true">${icon('expand')}</svg><span>沉浸</span>
       </button>
+      <button id="explore-toggle" class="ghost-btn" aria-pressed="false" title="自由探索（W/A/S/D 平移，Q/E 升降，Esc 退出）">
+        <svg class="ic" viewBox="0 0 16 16" aria-hidden="true">${icon('plane')}</svg><span>自由探索</span>
+      </button>
     </div>
   </div>
+  <aside id="explore-panel" aria-label="自由探索操作" hidden>
+    <div class="ep-title">自由探索</div>
+    <div class="ep-row"><button type="button" class="ep-key" data-flight-key="KeyW" title="向前平移">W</button><button type="button" class="ep-key" data-flight-key="KeyA" title="向左平移">A</button><button type="button" class="ep-key" data-flight-key="KeyS" title="向后平移">S</button><button type="button" class="ep-key" data-flight-key="KeyD" title="向右平移">D</button><span class="ep-hint">平移</span></div>
+    <div class="ep-row"><button type="button" class="ep-key" data-flight-key="KeyQ" title="下降">Q</button><button type="button" class="ep-key" data-flight-key="KeyE" title="上升">E</button><span class="ep-hint">升降</span></div>
+    <div class="ep-row"><button type="button" class="ep-key" data-flight-key="ArrowUp" title="向上看">↑</button><button type="button" class="ep-key" data-flight-key="ArrowLeft" title="向左转">←</button><button type="button" class="ep-key" data-flight-key="ArrowDown" title="向下看">↓</button><button type="button" class="ep-key" data-flight-key="ArrowRight" title="向右转">→</button><span class="ep-hint">转向</span></div>
+    <div class="ep-row"><button type="button" class="ep-key" data-flight-key="ShiftLeft" title="加速">Shift</button><span class="ep-hint">加速</span></div>
+    <div class="ep-row"><button type="button" class="ep-key" data-flight-key="KeyR" title="复位视角">R</button><span class="ep-hint">复位</span></div>
+    <div class="ep-row"><span class="ep-hint">右键拖动 环视 · Esc 退出</span></div>
+  </aside>
   <button type="button" id="restore-ui" class="ghost-btn" hidden title="恢复界面">恢复界面</button>`;
 
   function icon(n) {
@@ -110,6 +122,7 @@ export function createUI({ app, tour, atmosphere, onFirstFrame }) {
     if (n === 'orbit') return `<circle cx="8" cy="8" r="2.4" ${s}/><ellipse cx="8" cy="8" rx="6.4" ry="2.6" ${s} transform="rotate(-24 8 8)"/>`;
     if (n === 'follow') return `<circle cx="8" cy="8" r="2.2" ${s}/><path ${s} d="M2.5 11.5a6.5 6.5 0 0 1 11-4.5M13.5 4.5v2.7h-2.7"/>`;
     if (n === 'play') return `<path ${s} d="M5.5 3.5l7 4.5-7 4.5z"/>`;
+    if (n === 'plane') return `<path ${s} d="M14 2L2 7.5l4.5 1.5L8 14l2-4.5L14 2z"/>`;
     if (n === 'pause') return `<path ${s} d="M5.5 3.5v9M10.5 3.5v9"/>`;
     return `<path ${s} d="M2.5 5.5v-3h3M13.5 5.5v-3h-3M2.5 10.5v3h3M13.5 10.5v3h-3"/>`;
   }
@@ -118,6 +131,8 @@ export function createUI({ app, tour, atmosphere, onFirstFrame }) {
   const veilPath = $('veil-path'); // static HTML veil; removed with the veil
   const pct = $('pct'), tourBtn = $('tour-toggle'), tourIcon = $('tour-icon');
   const orbitBtn = $('orbit-toggle'), immBtn = $('immersive-toggle'), restoreBtn = $('restore-ui');
+  const exploreBtn = $('explore-toggle'), explorePanel = $('explore-panel');
+  const flightBtns = explorePanel ? [...explorePanel.querySelectorAll('[data-flight-key]')] : [];
   const navBtns = [...root.querySelectorAll('[data-nav]')];
   const modeBtns = [...root.querySelectorAll('[data-mode]')];
   const capEls = [...root.querySelectorAll('[data-chapter]')];
@@ -133,6 +148,7 @@ export function createUI({ app, tour, atmosphere, onFirstFrame }) {
   function go(id) {
     stopTour();
     if (orbitOn) setOrbit(false);
+    if (explorer.active) setExplore(false);
     app.setView(id);
   }
   navBtns.forEach(b => b.addEventListener('click', () => go(b.dataset.nav)));
@@ -158,7 +174,10 @@ export function createUI({ app, tour, atmosphere, onFirstFrame }) {
     if (on) stopTour();
   }
   function exitOrbit() { if (orbitOn) setOrbit(false); }
-  orbitBtn.addEventListener('click', () => setOrbit(!orbitOn));
+  orbitBtn.addEventListener('click', () => {
+    if (!orbitOn && explorer.active) setExplore(false);
+    setOrbit(!orbitOn);
+  });
 
   /* ---------- immersive ---------- */
   function setImmersive(on) {
@@ -168,9 +187,73 @@ export function createUI({ app, tour, atmosphere, onFirstFrame }) {
     restoreBtn.hidden = !on;
     if (on) exitOrbit(); // playback continues through immersion
   }
-  immBtn.addEventListener('click', () => setImmersive(!immersive));
+  immBtn.addEventListener('click', () => {
+    if (explorer.active) setExplore(false);
+    setImmersive(!immersive);
+  });
   restoreBtn.addEventListener('click', () => setImmersive(false));
   window.addEventListener('keydown', e => { if (e.key === 'Escape' && immersive) setImmersive(false); });
+
+  /* ---------- free exploration ---------- */
+  const explorer = window.__explorer;
+  function syncExplore() {
+    const on = explorer.active;
+    lastExplore = on;
+    if (on && immersive) setImmersive(false);
+    exploreBtn.setAttribute('aria-pressed', String(on));
+    exploreBtn.querySelector('span').textContent = on ? '退出探索' : '自由探索';
+    explorePanel.hidden = !on;
+    document.body.classList.toggle('exploring', on);
+    if (!on) flightBtns.forEach(b => b.classList.remove('pressed'));
+  }
+  function setExplore(on) {
+    if (on === explorer.active) return;
+    if (on) {
+      stopTour();
+      if (orbitOn) setOrbit(false);
+      if (immersive) setImmersive(false);
+      explorer.enter();
+    } else {
+      explorer.exit();
+    }
+    syncExplore();
+  }
+  exploreBtn.addEventListener('click', () => setExplore(!explorer.active));
+  // the controller enters/exits directly on WASD / Esc — keep the chrome in sync
+  let lastExplore = false;
+  const exploreSync = () => { if (explorer.active !== lastExplore) syncExplore(); };
+  window.addEventListener('keydown', exploreSync);
+  window.addEventListener('keyup', exploreSync);
+  window.addEventListener('blur', () => flightBtns.forEach(b => b.classList.remove('pressed')));
+  document.addEventListener('visibilitychange', () => { if (document.hidden) flightBtns.forEach(b => b.classList.remove('pressed')); });
+  // panel keycaps: hold with the left mouse button for the continuous action
+  function pressFlight(btn, on) {
+    const code = btn.dataset.flightKey;
+    btn.classList.toggle('pressed', on);
+    if (code === 'KeyR') { if (on) explorer.reset(); return; }
+    if (on) explorer.press(code); else explorer.release(code);
+  }
+  flightBtns.forEach(btn => {
+    btn.addEventListener('pointerdown', e => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      try { btn.setPointerCapture(e.pointerId); } catch (_) {}
+      pressFlight(btn, true);
+    });
+    const release = () => pressFlight(btn, false);
+    btn.addEventListener('pointerup', release);
+    btn.addEventListener('pointercancel', release);
+    btn.addEventListener('lostpointercapture', release);
+  });
+  // mirror keyboard state onto the keycaps
+  const keyMirror = e => {
+    const code = e.code;
+    const btn = flightBtns.find(b => b.dataset.flightKey === code ||
+      (code === 'ShiftRight' && b.dataset.flightKey === 'ShiftLeft'));
+    if (btn) btn.classList.toggle('pressed', e.type === 'keydown' && explorer.active);
+  };
+  window.addEventListener('keydown', keyMirror);
+  window.addEventListener('keyup', keyMirror);
 
   /* ---------- auto tour ---------- */
   function stopTour() {
@@ -184,6 +267,7 @@ export function createUI({ app, tour, atmosphere, onFirstFrame }) {
   tourBtn.addEventListener('click', () => {
     if (touring) { stopTour(); return; }
     if (orbitOn) setOrbit(false);
+    if (explorer.active) setExplore(false);
     if (tour.state.target > 0.995) app.setView('overview'); // snap camera + scroll to opening
     touring = true; tourT = 0;
     // seed the echo guard with the actual post-reset scroll pixel so the
@@ -212,6 +296,7 @@ export function createUI({ app, tour, atmosphere, onFirstFrame }) {
       if (el.classList.contains('hidden')) return;
       stopTour();
       if (orbitOn) setOrbit(false);
+      if (explorer.active) setExplore(false);
       app.setProgress(s.p);
     });
   });

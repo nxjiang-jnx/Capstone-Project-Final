@@ -8,6 +8,7 @@ import { buildCBD } from './landmarks/cbd.js';
 import { buildOlympic } from './landmarks/olympic.js';
 import { createDistricts } from './districts.js';
 import { createUI } from './ui.js';
+import { createExplorer } from './explorer.js';
 import { warmupShaders } from './shader_warmup.js';
 
 const canvas = document.getElementById('stage');
@@ -34,6 +35,21 @@ const urban = buildUrbanBase(scene, atmosphere, renderer);
 const tour = createTour({
   camera, renderer, scene,
   onProgress: p => { progressFill.style.width = (p * 100).toFixed(2) + '%'; },
+});
+const explorer = createExplorer({
+  camera,
+  canvas,
+  tour,
+  onEnter() {
+    if (window.__ui) { window.__ui.stopTour(); window.__ui.setOrbit(false); }
+    tour.setOrbitEnabled(false);
+  },
+  onExit(progress) {
+    const max = document.documentElement.scrollHeight - window.innerHeight;
+    lastRequestedP = progress;
+    window.scrollTo(0, progress * max);
+    tour.setProgress(progress, true);
+  },
 });
 
 /* ---------- query params ---------- */
@@ -150,7 +166,13 @@ function loop() {
   // tour damping uses real elapsed time (capped only for long tab resumes)
   const tourDt = Math.min(rawDt, 1.0);
 
-  tour.update(tourDt);
+  if (explorer.active) {
+    explorer.update(tourDt);
+    // let a pending chapter dissolve fade out while flying (no tour advance)
+    tour.tickDissolve(tourDt);
+  } else {
+    tour.update(tourDt);
+  }
   districts.apply(tour.state.progress);
   atmosphere.update(rawDt);
   urban.update(dt);
@@ -184,7 +206,7 @@ const app = {
   camera, renderer, scene, landmarks,
   getState() {
     const s = tour.getState();
-    return { ...s, mode: atmosphere.mode, modeLocked: modeLock !== null, fps: Math.round(fps) };
+    return { ...s, mode: atmosphere.mode, modeLocked: modeLock !== null, fps: Math.round(fps), exploreEnabled: explorer.active };
   },
   setProgress(p) { requestProgress(p); },
   setView(id) {
@@ -225,6 +247,7 @@ window.__camera = camera;
 window.__renderer = renderer;
 window.__landmarks = landmarks;
 window.__app = app;
+window.__explorer = explorer;
 window.__sceneReady = true;
 
 /* ---------- UI chrome (nav, captions, pins, tour, emblem) ---------- */

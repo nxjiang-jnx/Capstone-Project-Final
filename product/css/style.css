@@ -463,3 +463,98 @@ body.orbiting { overflow: hidden; }
   .caption, .nav-link::after, .pin-label, .pin-dot { transition: none; }
   .veil-mark, .veil-word { animation: none; opacity: 1; }
 }
+
+/* ---------- free exploration ---------- */
+body.exploring { overflow: hidden; }
+body.exploring #captions,
+body.exploring #pins,
+body.exploring .scroll-cue {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.35s ease, visibility 0s linear 0.35s;
+}
+#explore-panel {
+  position: fixed;
+  right: 18px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 40;
+  width: 172px;
+  padding: 12px 12px 10px;
+  background: rgba(24, 20, 14, 0.82);
+  border: 1px solid rgba(201, 168, 106, 0.45);
+  border-radius: 10px;
+  backdrop-filter: blur(6px);
+  color: #efe6d2;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  pointer-events: auto;
+  transition: opacity 0.35s ease, visibility 0s linear 0.35s;
+}
+#explore-panel[hidden] {
+  display: none;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+#explore-panel .ep-title {
+  margin: 0 0 8px;
+  font-size: 12px;
+  letter-spacing: 0.3em;
+  text-indent: 0.3em;
+  color: #c9a86a;
+  text-align: center;
+}
+#explore-panel .ep-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 6px 0;
+}
+#explore-panel .ep-hint {
+  margin-left: auto;
+  color: #a99e86;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  white-space: nowrap;
+}
+#explore-panel .ep-key {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(239, 230, 210, 0.08);
+  border: 1px solid rgba(201, 168, 106, 0.55);
+  border-radius: 5px;
+  color: #efe6d2;
+  font-size: 11px;
+  font-family: inherit;
+  cursor: pointer;
+  user-select: none;
+  touch-action: none;
+  transition: background 0.12s ease, color 0.12s ease, transform 0.06s ease;
+}
+#explore-panel .ep-key:hover { background: rgba(201, 168, 106, 0.22); }
+#explore-panel .ep-key.pressed,
+#explore-panel .ep-key:active {
+  background: #c9a86a;
+  color: #1c1812;
+  transform: translateY(1px);
+}
+#explore-panel .ep-key[data-flight-key="ShiftLeft"] {
+  width: auto;
+  min-width: 44px;
+  padding: 0 7px;
+  font-size: 10px;
+}
+#explore-toggle { position: relative; }
+#explore-toggle .icon {
+  width: 13px;
+  height: 13px;
+  display: inline-block;
+  margin-right: 5px;
+  vertical-align: -2px;
+}

@@ -260,6 +260,8 @@ export function createTour({ camera, renderer, scene, onProgress }) {
   return {
     state, controls,
     update, setProgress, setView, setOrbitEnabled, getState,
+    // fade a pending chapter dissolve without advancing the tour or camera
+    tickDissolve,
     dispose() { window.removeEventListener('pointermove', onPointer); controls.dispose(); overlay.remove(); },
   };
 }
