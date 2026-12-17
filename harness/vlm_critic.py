@@ -76,6 +76,15 @@ _STAGE_SUBJECTS = {
         "Assess their shape, spacing and scale against the roofs at those shots. Check for stray "
         "triangles or birds crossing the title. Wing deformation is measured separately on the mesh."
     ),
+    "m5j-explore": (
+        "In the resting tour, check whether the bottom right 自由探索 control is legible and "
+        "fits alongside existing buttons. The flight panel is intentionally closed before user "
+        "input. Keyboard, pointer input, camera movement and return are checked separately."
+    ),
+    "m5k-clearance": (
+        "Review the normal tour for any framing or rendering regression. Keep attention on the "
+        "architecture. Free-flight bounds and collisions are tested with separate input sequences."
+    ),
 }
 
 

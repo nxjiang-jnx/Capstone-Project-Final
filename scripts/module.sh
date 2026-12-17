@@ -4,7 +4,7 @@
 set -euo pipefail
 root=$(git rev-parse --show-toplevel)
 cd "$root"
-stage=${1:?Usage: scripts/module.sh 0a..0g,0..5i [additional module requirements]}
+stage=${1:?Usage: scripts/module.sh 0a..0g,0..5k [additional module requirements]}
 case "$stage" in
   0a) name=roof ;;
   0b) name=bridge ;;
@@ -38,6 +38,8 @@ case "$stage" in
   5g) name=resources ;;
   5h) name=orbit ;;
   5i) name=swifts ;;
+  5j) name=explore ;;
+  5k) name=clearance ;;
   *) echo 'Unknown stage' >&2; exit 2 ;;
 esac
 mode=3d
@@ -48,7 +50,7 @@ timeout=12600
 verify_limit=900
 # The remaining district passes touch several related materials. Reading
 # their existing SDK calls and checking the actual renders cost turns too.
-if [[ $stage == 5[b-f] ]]; then
+if [[ $stage == 5[b-fjk] ]]; then
   steps=94
   tokens=1850000
 fi
@@ -100,7 +102,7 @@ curl -fsS --noproxy '*' --max-time 8 "${HARNESS_BASE_URL:-http://127.0.0.1:8102/
 run=$module-$(date -u +%Y%m%dT%H%M%SZ)-$("$python" -c 'import uuid;print(uuid.uuid4().hex[:6])')
 ws="$root/.runs/$run"
 extra=${2:-}
-if [[ $stage == 5[b-f] ]]; then
+if [[ $stage == 5[b-fjk] ]]; then
   extra="$extra"$'\n'"Work through the brief section by section. Start with the first small edit after reading its inputs. Limit investigation to the relevant lines of two or three files at a time. Finish that change before searching for another topic. Prefer edit_file on existing sources. Write a new helper only once, then patch it. Preserve browser review time."
 fi
 mkdir -p "$root/traces" "$root/.runs"
