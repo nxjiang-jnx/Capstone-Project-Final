@@ -13,6 +13,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tasks"))
 from verify_interactions import DESKTOP, LAYOUT, check_page, require
 from verify_m2d import WORLD_PROBE, check_location
+from verify_m5j import exercise_flight
+from verify_m5k import exercise_clearance
 
 
 def emblem(page):
@@ -121,7 +123,7 @@ def check_desktop(page, entry, folder):
         require(abs(page.evaluate("() => __app.getState().progress")-progress)<.015,
                 f"{w} resize lost the scroll position")
         boxes = page.evaluate("""() => [...document.querySelectorAll(
-          '[data-nav],[data-mode],#orbit-toggle,#tour-toggle,#immersive-toggle')]
+          '[data-nav],[data-mode],#orbit-toggle,#explore-toggle,#tour-toggle,#immersive-toggle')]
           .filter(e=>e.checkVisibility({opacityProperty:true,visibilityProperty:true}))
           .map(e=>{const r=e.getBoundingClientRect();
             return {tag:e.id||e.dataset.nav||e.dataset.mode,x:r.x,y:r.y,w:r.width,h:r.height};})""")
@@ -153,6 +155,7 @@ def main():
     parser.add_argument("--folder", type=Path, default=ROOT / ".delivery/Beijing")
     parser.add_argument("--shots", type=Path, default=ROOT / ".delivery/release-check")
     parser.add_argument("--channel", default=None, help="Use chrome for the installed GPU-enabled browser")
+    parser.add_argument("--flight", action="store_true", help="Exercise desktop flight and obstacle clearance")
     args = parser.parse_args()
     html = args.folder.resolve() / "index.html"
     with zipfile.ZipFile(html.parent / "Beijing-3D.zip") as package:
@@ -175,18 +178,25 @@ def main():
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel=args.channel, headless=True,
                                      args=["--enable-webgl", "--enable-unsafe-swiftshader"])
-        for check in ("tour", "desktop"):
+        checks = ["tour", "desktop"]
+        if args.flight:
+            checks.extend(["flight", "clearance"])
+        for check in checks:
             context = browser.new_context(offline=True, locale="zh-CN", viewport=DESKTOP)
             page = context.new_page()
             monitor(page)
             try:
-                if check == "desktop":
+                if check == "flight":
+                    exercise_flight(page, url, folder, result)
+                elif check == "clearance":
+                    exercise_clearance(page, url, folder, result)
+                elif check == "desktop":
                     result[check] = check_desktop(page, url, folder)
                 else:
                     check_page(page, url, folder, result)
                     result["tour"] = check_tour(page, url, folder)
             except Exception as exc:
-                result["errors"].append(str(exc)[:620])
+                result["errors"].append(f"{check}: {exc}"[:620])
                 page.screenshot(path=folder / f"{check}-failure.png")
             finally:
                 context.close()
