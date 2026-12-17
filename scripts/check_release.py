@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tasks"))
 from verify_interactions import DESKTOP, LAYOUT, check_page, require
 from verify_m2d import WORLD_PROBE, check_location
-from verify_m5j import exercise_flight
+from verify_m5j import FRAMES, exercise_flight, measure
 from verify_m5k import exercise_clearance
 
 
@@ -159,6 +159,71 @@ def check_desktop(page, entry, folder):
     return {"resizes": sizes, "locations": visits, "reversible_outline": True}
 
 
+def check_flight_transitions(page, entry):
+    """Switch between keyboard and pointer entry, including during a chapter change."""
+    page.goto(entry + "?p=0.25", wait_until="domcontentloaded", timeout=60000)
+    page.wait_for_function("() => window.__ui && window.__sceneReady", timeout=45000)
+    toggle = page.locator("#explore-toggle")
+    transitions = []
+
+    def expect(active):
+        page.evaluate(FRAMES, 3)
+        state = measure(page)
+        require(state["flying"] is active and state["panel"] is active and not state["orbit"]
+                and toggle.get_attribute("aria-pressed") == str(active).lower(),
+                f"Explorer controls disagree after {len(transitions)} switches {state}")
+        require(not page.locator("body.immersive").count(), "Immersion hid the flight controls")
+        transitions.append(active)
+
+    toggle.click()
+    expect(True)
+    keys = page.locator("[data-flight-key]").evaluate_all("""els => els.map(k => {
+        const box=k.getBoundingClientRect();
+        const hit=document.elementFromPoint(box.x+box.width/2,box.y+box.height/2);
+        return {code:k.dataset.flightKey, label:k.title, size:Math.min(box.width,box.height),
+                accessible:k.tagName==='BUTTON' && k.contains(hit)};
+    })""")
+    codes = {key["code"] for key in keys}
+    require({f"Key{x}" for x in "WASDQER"} | {"ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"}
+            <= codes, f"Missing movement controls {codes}")
+    for key in keys:
+        require(key["accessible"] and key["size"] >= 22 and key["label"],
+                f"Unusable explorer key {key}")
+    page.keyboard.press("Escape")
+    expect(False)
+    page.keyboard.press("w")
+    expect(True)
+    toggle.click()
+    expect(False)
+    page.keyboard.press("a")
+    expect(True)
+    page.keyboard.press("Escape")
+    expect(False)
+    page.locator("#immersive-toggle").click()
+    page.keyboard.press("d")
+    expect(True)
+    page.keyboard.press("Escape")
+    expect(False)
+    page.locator('[data-nav="cbd"]').click()
+    page.keyboard.press("w")
+    page.wait_for_timeout(800)
+    expect(True)
+    before = measure(page)
+    require(before["district"] == ["cbd"] and abs(before["p"] - .55) < .001,
+            f"Entered the wrong district {before}")
+    require(page.evaluate("""() => [...document.querySelectorAll('body > canvas:not(#stage)')]
+        .every(c => Number(getComputedStyle(c).opacity) < .01)"""), "Stuck chapter transition")
+    for key in ("PageUp", "PageDown", "Home", "End"):
+        page.keyboard.press(key)
+    page.wait_for_timeout(350)
+    after = measure(page)
+    require(abs(before["scroll"] - after["scroll"]) < 2 and before["p"] == after["p"],
+            "Page scrolled during exploration")
+    page.keyboard.press("Escape")
+    expect(False)
+    return transitions
+
+
 def check_lighting(page, entry):
     """Cover both the physical lighting and the control state on returning to automatic light."""
     page.goto(entry + "?p=0.89&mode=day", wait_until="domcontentloaded", timeout=60000)
@@ -216,7 +281,7 @@ def main():
                                      args=["--enable-webgl", "--enable-unsafe-swiftshader"])
         checks = ["tour", "desktop", "lighting"]
         if args.flight:
-            checks.extend(["flight", "clearance"])
+            checks.extend(["flight", "transitions", "clearance"])
         for check in checks:
             context = browser.new_context(offline=True, locale="zh-CN", viewport=DESKTOP)
             page = context.new_page()
@@ -224,6 +289,8 @@ def main():
             try:
                 if check == "flight":
                     exercise_flight(page, url, folder, result)
+                elif check == "transitions":
+                    result[check] = check_flight_transitions(page, url)
                 elif check == "clearance":
                     exercise_clearance(page, url, folder, result)
                 elif check == "desktop":
