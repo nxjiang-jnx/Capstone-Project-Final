@@ -1,6 +1,8 @@
 # 京华漫游 · 第 2 组期末大作业
 
-**下载 [index.html](./index.html)，用桌面版 Chrome 或 Edge 打开。** 只需这一个文件，浏览器需支持 WebGL 2。页面已内嵌 Three.js、场景资源和许可，可完全离线运行。在 GitHub 查看源码时，点击文件右上角的「Download raw file」保存网页。
+**[在线漫游北京 ↗](https://nxjiang-jnx.github.io/Capstone-Project-Final/)**　[故宫](https://nxjiang-jnx.github.io/Capstone-Project-Final/?p=0.25) · [国贸](https://nxjiang-jnx.github.io/Capstone-Project-Final/?p=0.55) · [奥林匹克公园](https://nxjiang-jnx.github.io/Capstone-Project-Final/?p=0.82) · [国贸夜景](https://nxjiang-jnx.github.io/Capstone-Project-Final/?p=1)
+
+使用支持 WebGL 2 的桌面版 Chrome 或 Edge。离线演示时，打开仓库中的 [index.html](./index.html)，点击 GitHub 文件右上角的「Download raw file」，双击下载的网页即可。场景资源、Three.js 和许可都已内嵌。
 
 建议第一次观看时点击右下角的「自动漫游」，再点「沉浸」。约 80 秒的镜头从故宫中轴线出发，经国贸到达奥林匹克公园，最后回到国贸夜景。故宫、国贸和奥林匹克公园使用独立的场景与周边环境，跨区时画面叠化切换。建筑采用参数化造型，各区根据镜头调整比例和距离。
 
@@ -89,6 +91,8 @@ python -B -m unittest discover -s tests -v
 
 ## 提交与分发
 
-演示只需根目录的 `index.html`。源码仓库保留测试、验收脚本和开发日志。分享当前提交的干净源码快照时，可执行 `git archive --format=zip --output=../Beijing-source.zip HEAD`。提交到课程分支时保留 Git 历史，以便核对自动提交与 Trace。
+GitHub Pages 从 [gh-pages 分支](https://github.com/nxjiang-jnx/Capstone-Project-Final/tree/gh-pages)的根目录发布。该分支仅包含与主分支一致的 `index.html` 和 `.nojekyll`。更新网站时，先在主分支校验离线成品，再将新网页提交到发布分支。
+
+源码仓库保留测试、验收脚本和开发日志。分享当前提交的干净源码快照时，可执行 `git archive --format=zip --output=../Beijing-source.zip HEAD`。提交到课程分支时保留 Git 历史，以便核对自动提交与 Trace。
 
 模型权重、虚拟环境、AppWorld 解密数据、原始 Trace 和构建缓存均不随源码分发。课程报告与运行记录单独整理提交。
