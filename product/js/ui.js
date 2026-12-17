@@ -3,15 +3,15 @@ import * as THREE from 'three';
 
 const CHAPTERS = [
   { id: 'overview', p: 0, link: '序章', title: '京华掠影', eyebrow: 'A JOURNEY THROUGH BEIJING',
-    caption: '从紫禁城的琉璃瓦，到国贸的玻璃幕墙，再到奥林匹克公园的钢与水。', hero: true },
+    lines: ['从紫禁城出发，穿过国贸的暮色，', '再到中轴北端，看奥林匹克公园入夜。'], hero: true },
   { id: 'forbidden_city', p: 0.25, link: '故宫', title: '故宫太和殿', eyebrow: 'THE FORBIDDEN CITY',
-    caption: '沿中轴越过金水桥，太和殿立于三层汉白玉台基之上。两重琉璃檐在四角舒展。' },
+    lines: ['沿中轴越过金水桥，抬头看太和殿。', '两重琉璃檐在朱墙上方舒展。'] },
   { id: 'cbd', p: 0.55, link: '国贸', title: '国贸天际线', eyebrow: 'CENTRAL BUSINESS DISTRICT',
-    caption: '528 米高的中国尊，轮廓取自古代礼器。向西望去，央视大楼的两座斜塔在空中相接。' },
+    lines: ['高 528 米的中国尊在腰部收窄。', '西侧，央视总部的双塔在空中相接。'] },
   { id: 'olympic', p: 0.82, link: '奥林匹克', title: '奥林匹克公园', eyebrow: 'OLYMPIC GREEN',
-    caption: '鸟巢的银色钢梁交错穿行，水立方的蓝色气枕连成一片。一刚一柔，分列中轴两侧。' },
+    lines: ['鸟巢和水立方隔着中轴东西相望。', '钢梁在屋顶交错，水面映着蓝色气枕。'] },
   { id: 'night', p: 1, link: '华灯', title: '华灯初上', eyebrow: 'GUOMAO AT NIGHT',
-    caption: '夜色落在东三环。沿着车灯的轨迹抬头，万千扇窗渐次点亮。' },
+    lines: ['车灯沿东三环划出弧线。', '夜幕下，写字楼的灯一盏盏亮起。'] },
 ];
 
 // detail shots: [progress, world anchor, label, minP, maxP]
@@ -23,18 +23,18 @@ const PINS = [
   { p: 0.89, at: [-105, 7, -51], label: '水立方', min: 0.80, max: 0.916 },
 ];
 
-// emblem morph keys: 16 points each, x in [-10,10], y in [0,10]
+// emblem morph keys: 17 points each (34 numbers), x in [-10,10], y in [0,9]
 const MARK_KEYS = [
-  // two rising eaves
-  [-10,0,-7,0,-4,3.2,-1.5,5.5,0,3.2,1.5,5.5,4,3.2,7,0,10,0],
-  // imperial roof
-  [-10,0,-8,1.2,-5,4.5,-2,7,0,8.5,2,7,5,4.5,8,1.2,10,0],
-  // three slender CBD towers
-  [-10,0,-6,0,-4,0,-4,6,-2,0,0,0,0,9,2,0,4,0,10,0],
-  // open saddle of the stadium
-  [-10,0,-7,0,-4,2.5,-1.5,5.5,0,6.5,1.5,5.5,4,2.5,7,0,10,0],
-  // night skyline
-  [-10,0,-7,0,-5,0,-5,4.5,-3,0,-1,0,-1,7,1,0,3,0,10,0],
+  // two rising upturned eaves
+  [-10,0,-9,0.3,-8,0.6,-7,1.6,-6,2.6,-5,2,-4,1.4,-2,3.4,0,5.2,2,3.4,4,1.4,5,2,6,2.6,7,1.6,8,0.6,9,0.3,10,0],
+  // stepped palace gate with upper roof
+  [-10,0,-8,0.8,-6,0.8,-6,2.6,-4,2.6,-4,4.4,-2,4.4,-2,6.2,0,8,2,6.2,2,4.4,4,4.4,4,2.6,6,2.6,6,0.8,8,0.8,10,0],
+  // cantilever box, tall slender spire, lower stepped tower
+  [-10,0,-8,0,-8,3.4,-5,3.4,-5,0,-2,0,-2,9,0,9,0,0,2,0,2,4.6,4,4.6,4,2.2,6,2.2,6,0,8,0,10,0],
+  // stadium saddle dipping in the center
+  [-10,0,-9,0.4,-8,0.8,-7,1.8,-6,2.8,-5,3.6,-4,4.6,-2,5.6,0,4.2,2,5.6,4,4.6,5,3.6,6,2.8,7,1.8,8,0.8,9,0.4,10,0],
+  // layered night skyline
+  [-10,0,-8,0,-8,2.4,-6,2.4,-6,0,-4,0,-4,5.4,-2,5.4,-2,0,0,0,0,7.6,2,7.6,2,3.2,4,3.2,4,0,8,0,10,0],
 ];
 const MARK_T = [0, 0.25, 0.55, 0.82, 1];
 
@@ -45,8 +45,8 @@ function markPoints(p) {
   while (i < MARK_T.length - 2 && p > MARK_T[i + 1]) i++;
   const t = ease((p - MARK_T[i]) / (MARK_T[i + 1] - MARK_T[i]));
   const a = MARK_KEYS[i], b = MARK_KEYS[i + 1], out = [];
-  // every key shares the fixed endpoint (10, 0); use 9 pairs ending there
-  for (let k = 0; k < 18; k++) out.push(a[k] + (b[k] - a[k]) * t);
+  // every key has 17 pairs (34 numbers) with fixed endpoints (-10,0) and (10,0)
+  for (let k = 0; k < 34; k++) out.push(a[k] + (b[k] - a[k]) * t);
   // SVG y is down: invert heights around the baseline (y=9) so eaves rise
   for (let k = 1; k < out.length; k += 2) out[k] = 9 - out[k];
   return out;
@@ -61,24 +61,21 @@ export function createUI({ app, tour, atmosphere, onFirstFrame }) {
   const nav = CHAPTERS.map(c =>
     `<button class="nav-link" data-nav="${c.id}" aria-label="章节 ${c.title}">${c.link}</button>`).join('');
   const modes = [['day', '晴空', 'sun'], ['dusk', '暮色', 'horizon'], ['night', '夜景', 'moon']].map(([m, l, ic]) =>
-    `<button class="mode-btn" data-mode="${m}" aria-label="光照 ${l}"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true">${icon(ic)}</svg><span>${l}</span></button>`).join('');
+    `<button class="mode-btn" data-mode="${m}" aria-label="光照 ${l}"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true">${icon(ic)}</svg><span>${l}</span></button>`).join('') +
+    `<button class="mode-btn" id="mode-follow" data-mode="auto" aria-label="光照 随行（跟随章节）" title="恢复自动光照，跟随当前章节"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true">${icon('follow')}</svg><span>随行</span></button>`;
   const caps = CHAPTERS.map((c, i) =>
     `<div class="caption" data-chapter="${c.id}" aria-hidden="true">
        <div class="cap-meta"><span class="cap-num">0${i + 1}</span><span class="cap-eyebrow">${c.eyebrow}</span></div>
        <h2 class="cap-title${c.hero ? ' hero' : ''}">${c.title}</h2>
-       <p class="cap-body">${c.caption}</p>
+       <p class="cap-body">${c.lines[0]}<br>${c.lines[1]}</p>
      </div>`).join('');
   const pins = PINS.map((s, i) =>
     `<button class="pin" data-pin="${i}" aria-label="${s.label} 详情"><span class="pin-dot"></span><span class="pin-label">${s.label}</span></button>`).join('');
 
   root.innerHTML = `
-  <div id="veil" aria-hidden="true">
-    <svg class="veil-mark" viewBox="-11 -1 22 12" aria-hidden="true"><path id="veil-path" fill="none" stroke="#c9a86a" stroke-width="0.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    <div class="veil-word">京华漫游</div>
-  </div>
   <header id="topbar">
     <div class="brand">
-      <svg id="city-mark" viewBox="-11 -1 22 12" aria-hidden="true"><path id="mark-path" fill="none" stroke="#c9a86a" stroke-width="0.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <svg id="city-mark" viewBox="-11 -1 22 12" aria-hidden="true"><path id="mark-path" fill="none" stroke="#c9a86a" stroke-width="0.7" stroke-linecap="round" stroke-linejoin="round" d="M-10 0 L-8 -1 L-6 0 L-4 -1 L-2 0 L0 -1 L2 0 L4 -1 L6 0 L8 -1 L10 0"/></svg>
       <div class="brand-text"><span class="brand-cn">京华漫游</span><span class="brand-en">BEIJING</span></div>
     </div>
     <nav id="chapter-nav" aria-label="章节导航">${nav}</nav>
@@ -103,7 +100,7 @@ export function createUI({ app, tour, atmosphere, onFirstFrame }) {
       </button>
     </div>
   </div>
-  <div id="restore-ui" hidden title="恢复界面">恢复界面</div>`;
+  <button type="button" id="restore-ui" class="ghost-btn" hidden title="恢复界面">恢复界面</button>`;
 
   function icon(n) {
     const s = 'fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"';
@@ -111,12 +108,14 @@ export function createUI({ app, tour, atmosphere, onFirstFrame }) {
     if (n === 'horizon') return `<path ${s} d="M2 10.5h12M4 10.5a4 4 0 0 1 8 0M8 2.5v2M3 5l1.2 1.2M13 5l-1.2 1.2"/>`;
     if (n === 'moon') return `<path ${s} d="M11.5 9.8A4.6 4.6 0 1 1 6.2 4.5a3.7 3.7 0 0 0 5.3 5.3z"/>`;
     if (n === 'orbit') return `<circle cx="8" cy="8" r="2.4" ${s}/><ellipse cx="8" cy="8" rx="6.4" ry="2.6" ${s} transform="rotate(-24 8 8)"/>`;
+    if (n === 'follow') return `<circle cx="8" cy="8" r="2.2" ${s}/><path ${s} d="M2.5 11.5a6.5 6.5 0 0 1 11-4.5M13.5 4.5v2.7h-2.7"/>`;
     if (n === 'play') return `<path ${s} d="M5.5 3.5l7 4.5-7 4.5z"/>`;
     if (n === 'pause') return `<path ${s} d="M5.5 3.5v9M10.5 3.5v9"/>`;
     return `<path ${s} d="M2.5 5.5v-3h3M13.5 5.5v-3h-3M2.5 10.5v3h3M13.5 10.5v3h-3"/>`;
   }
 
-  const markPath = $('mark-path'), veilPath = $('veil-path');
+  const markPath = $('mark-path');
+  const veilPath = $('veil-path'); // static HTML veil; removed with the veil
   const pct = $('pct'), tourBtn = $('tour-toggle'), tourIcon = $('tour-icon');
   const orbitBtn = $('orbit-toggle'), immBtn = $('immersive-toggle'), restoreBtn = $('restore-ui');
   const navBtns = [...root.querySelectorAll('[data-nav]')];
@@ -144,7 +143,10 @@ export function createUI({ app, tour, atmosphere, onFirstFrame }) {
     lastMode = m;
     modeBtns.forEach(b => b.classList.toggle('active', b.dataset.mode === m));
   }
-  modeBtns.forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+  modeBtns.forEach(b => b.addEventListener('click', () => {
+    if (b.dataset.mode === 'auto') { app.setModeAuto(); lastMode = null; return; }
+    setMode(b.dataset.mode);
+  }));
 
   /* ---------- orbit ---------- */
   function setOrbit(on) {
@@ -223,7 +225,7 @@ export function createUI({ app, tour, atmosphere, onFirstFrame }) {
     let d = `M ${pts[0].toFixed(2)} ${pts[1].toFixed(2)}`;
     for (let k = 2; k < pts.length; k += 2) d += ` L ${pts[k].toFixed(2)} ${pts[k + 1].toFixed(2)}`;
     markPath.setAttribute('d', d);
-    if (veilPath.getAttribute('d') !== d) veilPath.setAttribute('d', d);
+    if (veilPath && veilPath.isConnected) veilPath.setAttribute('d', d);
 
     // progress readout
     const pc = Math.round(p * 100);
@@ -244,8 +246,9 @@ export function createUI({ app, tour, atmosphere, onFirstFrame }) {
         c.setAttribute('aria-hidden', String(!on));
       });
     }
-    // mode highlight (follows actual atmosphere mode)
-    const m = atmosphere.mode;
+    // mode highlight: exactly one active — 随行 when unlocked, else the locked mode
+    const locked = app.getState().modeLocked;
+    const m = locked ? atmosphere.mode : 'auto';
     if (m !== lastMode) {
       lastMode = m;
       modeBtns.forEach(b => b.classList.toggle('active', b.dataset.mode === m));
@@ -284,12 +287,13 @@ export function createUI({ app, tour, atmosphere, onFirstFrame }) {
     }
 
     // veil: dismiss once first frame is ready
-    if (onFirstFrame && !veil.classList.contains('gone')) {
+    if (onFirstFrame && veil && !veil.classList.contains('gone')) {
       veil.classList.add('gone');
       setTimeout(() => veil.remove(), 900);
       onFirstFrame = null;
     }
   }
 
+  update(0); // paint the correct first caption/header before the veil lifts
   return { update, setImmersive, setOrbit, stopTour };
 }

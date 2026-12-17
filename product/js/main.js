@@ -184,7 +184,7 @@ const app = {
   camera, renderer, scene, landmarks,
   getState() {
     const s = tour.getState();
-    return { ...s, mode: atmosphere.mode, fps: Math.round(fps) };
+    return { ...s, mode: atmosphere.mode, modeLocked: modeLock !== null, fps: Math.round(fps) };
   },
   setProgress(p) { requestProgress(p); },
   setView(id) {
@@ -204,6 +204,15 @@ const app = {
     modeLock = m; // explicit lock: cancels the automatic dusk/night blend
     lastMode = m;
     atmosphere.setMode(m, true);
+    urban.onModeChange();
+    return true;
+  },
+  // 随行: unlock the explicit mode and immediately follow the current location
+  setModeAuto() {
+    modeLock = null;
+    const want = tour.state.progress > 0.86 ? 'night' : 'dusk';
+    lastMode = want;
+    atmosphere.setMode(want, false);
     urban.onModeChange();
     return true;
   },
