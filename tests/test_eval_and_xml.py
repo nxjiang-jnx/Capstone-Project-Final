@@ -29,7 +29,7 @@ class _EvalMockHandler(BaseHTTPRequestHandler):
         self.send_response(200); self.end_headers(); self.wfile.write(b"vllm:prefix_cache_queries_total 0\n")
 
     def do_POST(self):
-        _ = self.rfile.read(int(self.headers.get("Content-Length", "0")))
+        _EvalMockHandler.payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         _EvalMockHandler.step += 1
         s = _EvalMockHandler.step
         if _EvalMockHandler.mode == "xml":
@@ -86,7 +86,8 @@ class EvalAndXmlTest(unittest.TestCase):
                     def execute(self, code): self.done = True; return "submitted 42"
                     def task_completed(self): return self.done
                 _EvalMockHandler.mode, _EvalMockHandler.step = "appworld", 0
-                res_a = AppWorldRunner(client, TraceLogger(tmp, "app-1", "app", base)).run(_FakeWorld())
+                res_a = AppWorldRunner(client, TraceLogger(tmp, "app-1", "app", base), max_tokens=3072).run(_FakeWorld())
+                self.assertEqual(_EvalMockHandler.payload["max_tokens"], 3072)
                 self.assertEqual(res_a["status"], "completed")
                 self.assertTrue((Path(tmp) / "app-1/trace.jsonl").exists())
 
@@ -103,6 +104,7 @@ class EvalAndXmlTest(unittest.TestCase):
                     def task_completed(self): return self.calls >= 2
                 _EvalMockHandler.mode, _EvalMockHandler.step = "appworld", 0
                 res_e = AppWorldRunner(client, TraceLogger(tmp, "app-err", "app", base), max_tool_chars=80).run(_ErrWorld())
+                self.assertEqual(_EvalMockHandler.payload["max_tokens"], 4096)
                 self.assertEqual(res_e["status"], "completed")
                 tool_ev = [json.loads(l) for l in (Path(tmp) / "app-err/trace.jsonl").read_text().splitlines() if '"tool"' in l][0]
                 self.assertEqual(tool_ev["exit_code"], 1)

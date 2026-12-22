@@ -44,7 +44,11 @@ class AppWorldRunner:
         max_steps: int = 35,
         max_tool_chars: int = 4500,
         context_max_tokens: int = 20000,
+        max_tokens: int = 4096,
     ) -> None:
+        if max_tokens <= 0:
+            raise ValueError("max_tokens must be positive")
+        self.max_tokens = max_tokens
         self.client, self.tracer, self.max_steps = client, tracer, max_steps
         self.max_tool_chars, self.context_max_tokens = max_tool_chars, context_max_tokens
 
@@ -84,7 +88,7 @@ class AppWorldRunner:
         while step < self.max_steps:
             step += 1
             messages = compact_messages(messages, max_tokens=self.context_max_tokens)
-            resp = self.client.chat(messages, tools=APPWORLD_SCHEMAS)
+            resp = self.client.chat(messages, tools=APPWORLD_SCHEMAS, max_tokens=self.max_tokens)
             p_toks += int(resp.usage.get("prompt_tokens") or 0)
             c_toks += int(resp.usage.get("completion_tokens") or 0)
             llm_wall_s += resp.e2e_ms / 1000.0

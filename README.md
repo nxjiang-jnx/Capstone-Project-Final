@@ -89,6 +89,71 @@ for f in serving/*.sh scripts/module.sh; do bash -n "$f" || exit 1; done
 python -B -m unittest discover -s tests -v
 ```
 
+## 统一评测与证据回放
+
+[正式十题评测](./dev-log/08-正式十题评测.md)通过 9/10，平均 12.1 步。运行编号 `final-20261221T161710Z`。在保有原始数据的 Spark 仓库中，`python3 -B scripts/audit_final.py .delivery/final-20261221T161710Z` 可只读复核两个官方结果、请求关联、服务计数和内存样本。原始工作区、AppWorld 测试数据和对话不放入公开仓库。
+
+在 Spark 仓库根目录使用 Bash 和 Python 3.12。Odyssey 需要 Linux Landlock ABI ≥ 3、libseccomp.so.2 和课程 odyssey-lite 包。现有环境为下方的 `$O/venv`，另建环境时安装 `eval/requirements-lite.txt`。AppWorld 使用独立环境和 appworld==0.1.3.post1，首次安装后在本地私有数据目录按课程说明执行 `appworld install` 和 `appworld download data`。本机已准备好 appworld_data，无需重复下载。禁止将该目录或工作区原件放入公开仓库。
+
+**正式运行**　先确认组内短测已经结束、8102 端口空闲。下列命令在同一个 Bash 会话分段执行。每批使用新目录，两个评测串行使用同一服务。先确认启动日志和模型名，再进入下一段。
+
+```bash
+set -eo pipefail
+umask 077
+O="$HOME/workspace/dxz-workspace/odyssey_lite_20261218"
+KIT="$O/official"
+PY="$O/venv/bin/python"
+AW="$HOME/venvs/appworld/bin/python"
+mkdir -p .delivery
+R=$(mktemp -d "$PWD/.delivery/final-XXXXXXXX")
+B="group2_${R##*/}"
+mkdir "$R/service"
+echo "$B" > "$R/experiment"
+git rev-parse HEAD > "$R/revision"
+sha256sum harness/*.py eval/*.py serving/start_optimized.sh > "$R/inputs.sha256"
+"$PY" -B "$KIT/prepare.py" --workspace "$R/workspace" > "$R/prepare.log"
+GPU_MEM_UTIL=0.32 MAX_NUM_SEQS=4 MAX_MODEL_LEN=32768 PORT=8102 \
+  bash -x serving/start_optimized.sh > "$R/service/server.log" 2>&1 &
+export HARNESS_SERVER_PID=$!
+trap 'if jobs -pr | grep -Fxq "$HARNESS_SERVER_PID"; then kill -TERM "$HARNESS_SERVER_PID"; fi' EXIT
+echo "$HARNESS_SERVER_PID" > "$R/service/pid"
+echo "$R"
+```
+
+待服务就绪，在同一终端执行以下命令。执行完毕或中途退出时只关闭本次启动的服务。判定脚本在五题模型调用结束后执行，不向模型传入判定条件。
+
+```bash
+kill -0 "$HARNESS_SERVER_PID"
+ss -Hltnp 'sport = :8102' | grep -F "pid=$HARNESS_SERVER_PID,"
+export NO_PROXY=127.0.0.1,localhost
+curl -fsS http://127.0.0.1:8102/v1/models | tee "$R/service/models.json"
+curl -fsS http://127.0.0.1:8102/metrics > "$R/service/initial.prom"
+"$PY" -B eval/run_odyssey_lite.py --run-dir "$R" > "$R/run.log" 2>&1
+curl -fsS http://127.0.0.1:8102/metrics > "$R/service/final.prom"
+"$PY" -B "$KIT/judge.py" --workspace "$R/workspace" --output "$R/results.json" > "$R/judge.log" 2>&1
+"$PY" -B eval/check_lite.py "$R" > "$R/audit.json"
+curl -fsS http://127.0.0.1:8102/metrics > "$R/service/appworld_initial.prom"
+"$AW" -B eval/run_appworld.py --experiment-name "$B" --max-steps 35 --max-tokens 3072 \
+  --appworld-root "$PWD/appworld_data" > "$R/appworld.log" 2>&1
+curl -fsS http://127.0.0.1:8102/metrics > "$R/service/appworld_final.prom"
+cp "eval/results/appworld_$B.json" "$R/appworld.json"
+kill -TERM "$HARNESS_SERVER_PID"
+trap - EXIT
+python3 -B scripts/audit_final.py "$R" --csv "$R/ten.csv" > "$R/ten.json"
+```
+
+Odyssey 的逐题记录、判定和双层日志在 `$R/cases.jsonl`、`$R/results.json`、`$R/traces/`。AppWorld 入口自动调用 evaluate_tasks，核对 `eval/results/appworld_$B.json` 的 official_evaluate_tasks 与本地 `appworld_data/experiments/outputs/$B/tasks/<题号>/evaluation/report.md`。逐题日志在 `traces/${B}_<题号>/`。统计十题时合并原始请求后计算分位数，命中率用累计命中量除以累计查询量，避免重复累计整轮和逐题窗口。
+
+**无需 GPU 的复核**　在有组内原始证据的机器上运行下列命令。第一行重放 M0C 的文件写入并与 Git 比对。按返回的请求 ID 搜索同目录 trace.jsonl 和 service.jsonl，用步号查工具事件，再查 service_metrics.json 及 memory.jsonl。其余命令校验历史判定配套的请求与产物、算子数据和压缩包。
+
+```bash
+python3 -B scripts/audit_trace.py m0c-glass-20261215T133918Z-304977
+python3 -B eval/check_lite.py ../dxz-workspace/odyssey_lite_20261218/pilot
+(cd ../dxz-workspace/throughput_20261218 && sha256sum -c SHA256SUMS.txt && python3 -B verify.py)
+```
+
+算子复现实验在上述 throughput_20261218 目录另选空闲时段进行。运行 `bash start_gb10.sh rerun experiment`，使用全新目录名替代已存在的 rerun。按该目录 README 第 39 行起的流程启动 memory_watch.py，依次运行 measure.sh、diagnose.sh、run_more.sh。ab.py 在请求结束后交替切换 stock_prefill，六轮结果见新目录 ab.json。原始数据与口径见[开发日志第三节](./dev-log/05-京华漫游-开发日志.md#三优化实验记录)。该实验与正式十题分别统计。
+
 ## 提交与分发
 
 GitHub Pages 从 [gh-pages 分支](https://github.com/nxjiang-jnx/Capstone-Project-Final/tree/gh-pages)的根目录发布。该分支仅包含与主分支一致的 `index.html` 和 `.nojekyll`。更新网站时，先在主分支校验离线成品，再将新网页提交到发布分支。

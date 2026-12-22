@@ -34,11 +34,14 @@ def main() -> int:
     ap.add_argument("--experiment-name", default="group2_qwen38_27b_opt")
     ap.add_argument("--base-url", default="http://127.0.0.1:8102/v1")
     ap.add_argument("--model", default="qwen3.8-27b")
+    ap.add_argument("--max-tokens", type=int, default=4096, help="Maximum generated tokens per request")
     ap.add_argument("--max-steps", type=int, default=35)
     ap.add_argument("--max-tool-chars", type=int, default=4500)
     ap.add_argument("--task-ids", default=",".join(FIXED_APPWORLD_TASKS))
     ap.add_argument("--enable-thinking", action="store_true")
     args = ap.parse_args()
+    if args.max_tokens <= 0:
+        ap.error("--max-tokens must be positive")
     task_ids = [t.strip() for t in args.task_ids.split(",") if t.strip()]
 
     from appworld import AppWorld, evaluate_tasks, update_root
@@ -59,7 +62,10 @@ def main() -> int:
         with AppWorld(
             task_id=tid, experiment_name=args.experiment_name, max_interactions=max(100, args.max_steps * 2),
         ) as world:
-            run_res = AppWorldRunner(client, tracer, max_steps=args.max_steps, max_tool_chars=args.max_tool_chars).run(world)
+            run_res = AppWorldRunner(
+                client, tracer, max_steps=args.max_steps, max_tool_chars=args.max_tool_chars,
+                max_tokens=args.max_tokens,
+            ).run(world)
             ev = world.evaluate(suppress_errors=True)
             passed = bool(getattr(ev, "success", False))
             pass_cnt = int(getattr(ev, "pass_count", 0))
@@ -88,6 +94,7 @@ def main() -> int:
         "experiment_name": args.experiment_name,
         "model": args.model,
         "base_url": args.base_url,
+        "max_tokens": args.max_tokens,
         "agent_metrics": {
             "tasks_passed": pass_num, "tasks_total": len(results),
             "success_rate": round(pass_num / max(1, len(results)), 4),
