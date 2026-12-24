@@ -50,7 +50,7 @@ python scripts/check_release.py --channel chrome --flight
 | [scripts/](./scripts/) | 启动任务、回放 Trace、检查 SDK 调用、打包与离线交互验证。 |
 | [harness/](./harness/) | 编程智能体主循环、工具沙箱、上下文管理、浏览器自检和自动提交。 |
 | [serving/](./serving/) | DGX Spark 本地 vLLM 服务。对照组与优化组仅切换自动前缀缓存。 |
-| [eval/](./eval/) | OdysseyBench、AppWorld 适配器和本地关键词检索。 |
+| [eval/](./eval/) | OdysseyBench、AppWorld 适配器、本地关键词检索及[正式十题官方判定结果](./eval/results/)。 |
 | [tests/](./tests/) | Harness 与评测适配器的回归测试，涵盖工具权限、浏览器检查、续跑和 Trace。 |
 | [traces/](./traces/) | Spark 上的运行记录目录，原始请求和服务指标单独保存。 |
 | [dev-log/](./dev-log/) | [京华漫游开发日志](./dev-log/05-京华漫游-开发日志.md)和前期记录。 |
@@ -158,6 +158,6 @@ python3 -B eval/check_lite.py ../dxz-workspace/odyssey_lite_20261218/pilot
 
 GitHub Pages 从 [gh-pages 分支](https://github.com/nxjiang-jnx/Capstone-Project-Final/tree/gh-pages)的根目录发布。该分支仅包含与主分支一致的 `index.html` 和 `.nojekyll`。更新网站时，先在主分支校验离线成品，再将新网页提交到发布分支。
 
-源码仓库保留测试、验收脚本和开发日志。分享当前提交的干净源码快照时，可执行 `git archive --format=zip --output=../Beijing-source.zip HEAD`。提交到课程分支时保留 Git 历史，以便核对自动提交与 Trace。
+源码仓库保留完整 Git 提交历史、测试、验收脚本、开发日志与脱敏后的统一评测判定结果，按课程要求以独立分支 `2026-group2` 合入课题组课程仓库（`https://github.com/BUAA-CI-LAB/Capstone-Project`），以便对照核验 Harness 自动提交与双层 Trace。分享当前提交的干净源码快照时，也可执行 `git archive --format=zip --output=../Beijing-source.zip HEAD`。
 
-模型权重、虚拟环境、AppWorld 解密数据、原始 Trace 和构建缓存均不随源码分发。课程报告与运行记录单独整理提交。
+模型权重、虚拟环境、AppWorld 解密数据、原始 Trace 和构建缓存均不随代码仓库上传。开发日志、小组报告、个人报告、双层 Trace 与评测原始记录、答辩 PPT 及 Demo 视频统一打包提交至 SPOC 平台。

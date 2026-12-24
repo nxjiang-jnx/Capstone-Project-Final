@@ -19,13 +19,15 @@ appworld_data/
 *.key
 *.pem
 
-# 本地参考题目文档与汇报课件（不纳入代码仓库）
+# 本地参考题目文档、汇报课件与演示视频（不纳入代码仓库）
 顶点课程期末大作业.pdf
 *.pptx
+*.mp4
+demo_eval/
 traces/group2_*
 traces/appworld_*
 traces/*.log
-eval/results/appworld_*.json
+eval/results/appworld_group2_*.json
 
 reference_3d/
 
