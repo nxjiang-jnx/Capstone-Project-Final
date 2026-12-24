@@ -23,6 +23,7 @@ appworld_data/
 顶点课程期末大作业.pdf
 *.pptx
 *.mp4
+!/demo.mp4
 demo_eval/
 traces/group2_*
 traces/appworld_*

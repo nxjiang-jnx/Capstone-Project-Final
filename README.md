@@ -1,6 +1,6 @@
 # 京华漫游 · 第 2 组期末大作业
 
-**[在线漫游北京 ↗](https://nxjiang-jnx.github.io/Capstone-Project-Final/)**　[故宫](https://nxjiang-jnx.github.io/Capstone-Project-Final/?p=0.25) · [国贸](https://nxjiang-jnx.github.io/Capstone-Project-Final/?p=0.55) · [奥林匹克公园](https://nxjiang-jnx.github.io/Capstone-Project-Final/?p=0.82) · [国贸夜景](https://nxjiang-jnx.github.io/Capstone-Project-Final/?p=1)
+**[在线漫游北京 ↗](https://nxjiang-jnx.github.io/Capstone-Project-Final/)**　[故宫](https://nxjiang-jnx.github.io/Capstone-Project-Final/?p=0.25) · [国贸](https://nxjiang-jnx.github.io/Capstone-Project-Final/?p=0.55) · [奥林匹克公园](https://nxjiang-jnx.github.io/Capstone-Project-Final/?p=0.82) · [国贸夜景](https://nxjiang-jnx.github.io/Capstone-Project-Final/?p=1) · **[演示视频 (MP4)](./demo.mp4)**
 
 使用支持 WebGL 2 的桌面版 Chrome 或 Edge。离线演示时，打开仓库中的 [index.html](./index.html)，点击 GitHub 文件右上角的「Download raw file」，双击下载的网页即可。场景资源、Three.js 和许可都已内嵌。
 
@@ -54,6 +54,7 @@ python scripts/check_release.py --channel chrome --flight
 | [tests/](./tests/) | Harness 与评测适配器的回归测试，涵盖工具权限、浏览器检查、续跑和 Trace。 |
 | [traces/](./traces/) | Spark 上的运行记录目录，原始请求和服务指标单独保存。 |
 | [dev-log/](./dev-log/) | [京华漫游开发日志](./dev-log/05-京华漫游-开发日志.md)和前期记录。 |
+| [demo.mp4](./demo.mp4) | 124 秒预录演示视频（含主任务 M0c 编码自检与三维网页漫游，以及两套统一评测官方判定与双层 Trace 回放）。 |
 | [licenses/](./licenses/) | 随网页分发的 Three.js 许可。 |
 
 ## 在 DGX Spark 上开发
